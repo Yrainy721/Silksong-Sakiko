@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.skel binary
+*.png binary
+*.gif binary
+*.jpg binary
+*.atlas -text

@@ -10,7 +10,8 @@ namespace Sakiko.Live {
         bool InRecovery {get{return activity==Act.Collapse||activity==Act.Revive;}}
         float PalmSupport {get{return M.Smooth(((activity==Act.Revive?down.kneel:skill.brace)-.69f)/.28f);}}
         public float BodyOpacity {get{return activity==Act.Collapse?down.opacity:1;}}
-        public float BodyOffset {get{return InRecovery?down.offset:0;}}
+        float soleOffset;
+        public float BodyOffset {get{return (InRecovery?down.offset:0)+soleOffset;}}
         void SupportWeight(){
             // The glove extends about 21 px beyond the wrist in this pose.
             // Keep its contact in floor space and let breathing flex the elbow.
@@ -116,11 +117,29 @@ namespace Sakiko.Live {
             down.palm=new V(26-6*lie,8-21*lie);
             down.angle=21-56*lie;
         }
-        void FloorContact(){
-            // During a horizontal wake, use the lower contour of the actual
-            // skinned costume. A single shift keeps the hair, horns, hands
-            // and dress connected as she turns up onto one knee.
+        // The first room is scripted. While control is locked the controller can
+        // still report "air" on a planted body cell. Keep true falls and grabs free.
+        static bool WoundedOnFloor(Clip c){
+            switch(c.kind){
+                case Act.Struggle:return c.name!="Weak Fall"&&c.name!="Grab Escape"&&c.name!="Idle Slap";
+                case Act.Stagger:return c.name=="Weakened Stun"||c.name=="Idle Hurt"||
+                    c.name.StartsWith("Hurt Look ",StringComparison.Ordinal);
+                case Act.Listen:return c.name.StartsWith("Idle Hurt",StringComparison.Ordinal)||
+                    c.name.StartsWith("Hurt ",StringComparison.Ordinal);
+                case Act.Kneel:return c.name=="DropToWounded";
+                case Act.Recovery:return c.name=="Hurt To Idle";
+                default:return false;
+            }
+        }
+        // Floor is the outer boot quad. Opaque soles end a little above that
+        // edge, and the standing box ends at 99.37 px. Seat only grounded art.
+        const float SoleInset=3.6f;
+        void FloorContact(Clip c){
             bool waking=activity==Act.Revive;
+            bool planted=grounded&&(Moving(activity)||activity==Act.Rest||activity==Act.Turn||
+                activity==Act.Brake||activity==Act.Crouch||activity==Act.Land||
+                activity==Act.Hard||WoundedOnFloor(c)||waking&&c.name=="Wake Up Ground");
+            soleOffset=planted?SoleInset:0;
             float weight=waking?down.lying:skill.contact;
             if(weight<=0)return;
             float lowest=-200;
@@ -129,8 +148,31 @@ namespace Sakiko.Live {
                 V[] p=a.xy;
                 for(int i=0;i<p.Length;i++)lowest=Math.Max(lowest,p[i].y);
             }
-            if(waking)down.offset=M.Clamp(Floor-lowest,-38,70)*M.Smooth(weight/.34f);
-            else skill.offset.y+=M.Clamp((skill.restHeight>0?skill.restHeight:Floor)-lowest,-75,74)*M.Smooth(weight/.34f);
+            if(!waking){
+                skill.offset.y+=M.Clamp((skill.restHeight>0?skill.restHeight:Floor)-lowest,-75,74)*M.Smooth(weight/.34f);
+                return;
+            }
+            // Lie on the cheek and shoulder, not the hanging trim. Transfer
+            // support back to palm/knee as the head leaves the ground.
+            float side=M.Smooth((weight-.55f)/.39f);
+            float support=-200;
+            foreach(Layer a in stack){
+                if(a.id!=78&&a.id!=55&&a.id!=60&&a.id!=44)continue;
+                foreach(V p in a.xy)support=Math.Max(support,p.y);
+            }
+            float sink=support>-200?M.Clamp(lowest-support+1.8f,0,19)*side:0;
+            down.offset=M.Clamp(Floor-lowest+sink,-38,88)*M.Smooth(weight/.34f);
+            if(side<=0)return;
+            float seam=Floor-down.offset+.8f;
+            foreach(Layer a in stack){
+                int id=a.id;
+                if(!(id>=12&&id<=33||id==52||id==53||id==54||id==86||id==90||id==92))continue;
+                V[] p=a.xy;
+                for(int i=0;i<p.Length;i++){
+                    float y=p[i].y;
+                    p[i].y=M.Mix(y,EaseLimit(y,seam,5),side);
+                }
+            }
         }
     }
 }

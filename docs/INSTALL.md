@@ -1,4 +1,4 @@
-# 祥之歌 V2.0 安装说明
+# 祥之歌 v2.6.3 安装说明
 
 适用 Windows 64 位，以下以 Steam 版为例。开发所用游戏版本为 1.1.33404。先退出游戏，再解压文件。
 
@@ -7,9 +7,9 @@
 | 文件 | 谁需要 |
 | --- | --- |
 | [BepInEx 5.4.23.4 官方前置（Windows x64）](https://github.com/BepInEx/BepInEx/releases/download/v5.4.23.4/BepInEx_win_x64_5.4.23.4.zip) | 第一次装 BepInEx 的玩家 |
-| [丰川祥子 V2.0 玩家安装包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.0/Silksong-Sakiko-v2.0-Wanderer.zip) | 所有玩家 |
+| [丰川祥子 v2.6.3 玩家安装包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.6.3/Silksong-Sakiko-v2.6.3-EightCrests.zip) | 所有玩家 |
 
-如果直链打不开，前往 [BepInEx 官方发布页](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.4)，展开 Assets，选择 **BepInEx_win_x64_5.4.23.4.zip**。请避开 x86、Patcher、Linux 和源码包。再到 [祥子正式版发布页](https://github.com/Yrainy721/Silksong-Sakiko/releases/tag/v2.0) 下载 **Silksong-Sakiko-v2.0-Wanderer.zip**。
+如果直链打不开，前往 [BepInEx 官方发布页](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.4)，展开 Assets，选择 **BepInEx_win_x64_5.4.23.4.zip**。请避开 x86、Patcher、Linux 和源码包。再到 [祥子发布页](https://github.com/Yrainy721/Silksong-Sakiko/releases/tag/v2.6.3) 下载 **Silksong-Sakiko-v2.6.3-EightCrests.zip**。
 
 只玩游戏无需下载 Assets 素材包、Skill、Source code、Spine、Node.js、Stitchwork 或拉普兰德。GitHub 的绿色 Code 按钮下载的是开发工程。
 
@@ -57,9 +57,11 @@ Hollow Knight Silksong/
 
 ## 第五步　确认生效
 
-正常启动游戏。主菜单留意 SAKIKO 字样和坐在 O 上的小人。进入存档后看主角和血条头像。到长椅装备**漫游者纹章**体验白剑攻击。尚未解锁的玩家按游戏进度获得即可，模组不会解锁纹章。
+正常启动游戏。主菜单留意 SAKIKO 字样和坐在 O 上的小人。进入存档后看主角和血条头像。到长椅切换任意已获得的纹章体验白剑攻击。尚未解锁的玩家按游戏进度获得即可，模组不会解锁纹章。
 
 找一块安静的平地，松开按键。站稳约 4.5 秒后祥子会用白剑轻点两拍，继续等到约 16.5 秒会提裙致意。走动、蓄力和剧情接管都会打断计时。
+
+**F8** 切换角色外观。看到 HORNET 时，再按一次回到 SAKIKO。**F9** 是测试用无限丝线，默认关闭。出现 INF SILK 时再按一次关闭，已补的丝量仍会保留。
 
 ## 装了没效果怎么办
 
@@ -71,7 +73,7 @@ Hollow Knight Silksong/
 | 有日志，找不到 `Sakiko Motion` | 按目录树检查 DLL 有没有解压、是否装到了管理器未启用的另一个目录。 |
 | 找到插件但没有 `Sakiko rig ready` | 看紧邻的错误。重新下载同一版两份文件，确认 SKR 没改名、没单独放在别处。 |
 | 进游戏还是原角色或重叠 | 进存档后搜 `Live player bound`。排查重复的角色插件与皮肤包。若只有特定过场出现原角色，请记录地点和前后动作。 |
-| 只有部分攻击变回原角色 | 先确认漫游者纹章。其他纹章专属攻击和预渲染影片保留原版。 |
+| 只有部分攻击变回原角色 | 确认两份文件均来自 v2.6.3 并记录纹章与动作。预渲染影片保留原版。 |
 | 换场景后插件意外失效 | 本项目使用的配置是 `BepInEx.cfg` 内 `HideManagerGameObject = true`。若已有该项且为 false，可退出游戏、备份配置后只改这一项再试。 |
 
 仍有问题请到 [Issues](https://github.com/Yrainy721/Silksong-Sakiko/issues) 留言。附游戏和 Mod 版本、纹章、触发步骤、安装目录截图，以及插件报错前后几行。请遮挡用户名和私人路径，不需要上传存档。

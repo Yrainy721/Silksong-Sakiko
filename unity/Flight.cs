@@ -51,6 +51,12 @@ namespace Sakiko.Live {
         public MeshRenderer Layer {get{return picture;}}
         public bool IsOut {get{return hidden&&picture&&picture.enabled;}}
         public Vector2 Tip {get;private set;}
+        // The two silk passes use the same resolved span and renderer as
+        // the blade, including the short wall impact and the return cells.
+        internal bool IsSpear {get{return IsOut&&(hidden==spear||hidden==thunkRenderer);}}
+        internal bool IsThunk {get{return IsOut&&hidden==thunkRenderer;}}
+        internal Vector2 Tail {get;private set;}
+        internal float Opacity {get;private set;}
         public Flight(Bank rig,int texture){
             blade=rig.layers[116];point=rig.tipPoint;main=texture;
             int count=blade.points.Length;
@@ -161,6 +167,8 @@ namespace Sakiko.Live {
             picture.sharedMaterial=mat;picture.sortingLayerID=r.sortingLayerID;picture.sortingOrder=r.sortingOrder;
             r.GetPropertyBlock(block);block.SetTexture(main,sheet);picture.SetPropertyBlock(block);
             Tip=new Vector2(flip.x*s.tip,flip.y*(s.y+s.slope*(s.tip-s.end)*.5f));
+            Tail=new Vector2(flip.x*s.end,flip.y*(s.y+s.slope*(s.end-s.tip)*.5f));
+            Opacity=color.a/255f;
             if(hidden!=r){hidden=r;prior=r.forceRenderingOff;}
             picture.enabled=true;r.forceRenderingOff=true;
             return true;

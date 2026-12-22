@@ -105,7 +105,7 @@ public sealed partial class SakikoMotion {
     Texture2D keyboard;
     readonly List<tk2dSprite> slots=new List<tk2dSprite>(56);
     readonly List<Tile> tiles=new List<Tile>(40);
-    int inventory,maskCount;
+    int inventory,maskCount,warmFrames;
     float nextCheck;
     bool hudFault;
     void DropHud(){
@@ -128,11 +128,17 @@ public sealed partial class SakikoMotion {
         parent.GetComponentsInChildren<tk2dSprite>(true,slots);
         for(int i=0;i<slots.Count;i++){
             var slot=slots[i];
-            if(!slot||!slot.Collection||slot.Collection.spriteCollectionName!="HUD Cln")continue;
+            if(!slot)continue;
             if(health){
+                // New-game slots can be cloned, assigned a sprite and named
+                // in separate updates. Bind direct children even before setup.
                 var host=slot.transform.parent;
-                if(!Keys.MaskLayer(slot.name,host?host.name:null))continue;
-            }
+                if(host!=parent&&!Keys.MaskLayer(slot.name,host?host.name:null)){
+                    if(!slot.Collection||slot.Collection.spriteCollectionName!="HUD Cln")continue;
+                    var shape=slot.CurrentSprite;
+                    if(shape==null||!Keys.Backboard(shape.name))continue;
+                }
+            }else if(!slot.Collection||slot.Collection.spriteCollectionName!="HUD Cln")continue;
             if(!health&&slot.name.StartsWith("Health",StringComparison.Ordinal))continue;
             Tile tile=null;
             for(int k=0;k<tiles.Count;k++)if(tiles[k].source==slot){tile=tiles[k];break;}
@@ -151,18 +157,26 @@ public sealed partial class SakikoMotion {
         try{
             if(atTitle){if(keyboard||tiles.Count!=0)DropHud();return;}
             float now=Time.unscaledTime;
-            if(now>=nextCheck||(heartsPane&&heartsPane.childCount!=maskCount)){
+            bool changed=heartsPane&&heartsPane.childCount!=maskCount;
+            if(now>=nextCheck||changed||!board||!heartsPane){
                 var next=Board();
                 if(next!=board||!next&&(tiles.Count>0||keyboard))DropHud();
                 nextCheck=now+.25f;
                 if(next){
-                    board=next;heartsPane=board.Find("Health");stringPane=board.Find("Thread/Spool");
+                    var hp=next.Find("Health");
+                    if(changed||heartsPane!=hp)warmFrames=12;
+                    board=next;heartsPane=hp;stringPane=board.Find("Thread/Spool");
                     maskCount=heartsPane?heartsPane.childCount:0;
                     inventory++;Discover(heartsPane,true);Discover(stringPane,false);
                     for(int i=tiles.Count-1;i>=0;i--)if(tiles[i].seen!=inventory||!tiles[i].source){
                         tiles[i].Close();tiles.RemoveAt(i);
                     }
                 }
+            }
+            else if(warmFrames>0){
+                // Track replacements with unchanged child count as the opening
+                // HUD fills. Do not rescan the entire spool each frame.
+                warmFrames--;Discover(heartsPane,true);
             }
             if(!board||tiles.Count==0)return;
             if(!keyboard){

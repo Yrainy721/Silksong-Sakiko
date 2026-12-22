@@ -2,6 +2,11 @@ using System;
 using UnityEngine;
 
 namespace Sakiko.Live {
+    // The same red ramp runs from the white blade to its wake and contact.
+    internal static class BeastInk {
+        internal const int garnet=0x810d23,blood=0xba1028,scarlet=0xe52532,ember=0xff5742;
+    }
+
     // Draw in the solved character plane. Nothing outlives a cancelled action.
     // All details use the existing atlas and the actor's original vertex tint.
     internal sealed partial class Stage {
@@ -107,21 +112,45 @@ namespace Sakiko.Live {
                     Glint(far,2.3f+1.8f*(j%2),pearl);
                 }
                 Glint(p,14-9*v,gilt);
+            }else if(u.clip.wheel!=null){
+                // No strobing across three-cell grind cycles. Let only
+                // the moving tip catch a small, continuous reflection.
+                Wash(tint,.46f);
+                Glint(V.Mix(p,m.tip,.91f),3.6f,pearl);
             }else if(route!=0){
                 bool strong=route==9;
-                bool thrust=route>=3&&route<=5;
+                bool thrust=route==3||u.clip.DownCut||route==17;
                 float q=M.Sat((t+.055f)/.94f);
                 if(q>=1)return;
                 V e=m.tip-p;
                 V side=new V(-e.y,e.x)*(1/Math.Max(1,e.Mag));
                 float fade=M.Smooth(q*4)*M.Smooth((1-q)*3);
+                if(u.clip.Extended)fade*=M.Sat(m.EdgeWeight*1.3f);
                 Wash(tint,.86f*fade);
-                Glint(V.Mix(p,m.tip,.71f+q*.28f),strong?8:5,pearl);
+                bool beast=u.clip.Feral,hunter=u.clip.crest==Crest.Hunter,reaper=u.clip.crest==Crest.Reaper;
+                bool gilded=beast||hunter||reaper||u.clip.dagger;
+                V shine=V.Mix(p,m.tip,.71f+q*.28f);
+                if(gilded){
+                    // Draw on the same side of the face as the actual steel.
+                    // Only a short section of the blade takes the reflection.
+                    V axis=e*(1/Math.Max(1,e.Mag));
+                    float span=u.clip.dagger?11:beast?19:hunter?13:16;
+                    V start=shine-axis*span;
+                    V end=V.Mix(shine,m.tip,.52f);
+                    float band=u.clip.dagger?1.35f:beast?2.6f:hunter?1.65f:2.1f;
+                    int bevel=beast?(u.equipped==Crest.Rage||u.clip.crest==Crest.Rage?
+                        BeastInk.scarlet:BeastInk.blood):gilt;
+                    Quad(bevel,start,shine+side*band,end,shine-side*(band*.72f));
+                    Quad(pearl,V.Mix(start,shine,.12f),shine+side*(band*.41f),end,shine-side*(band*.22f));
+                }
+                Glint(shine,strong?8:5,pearl);
                 if(thrust||strong){
                     for(int j=0;j<(strong?7:3);j++){
                         float z=M.Wrap(.39f*j+.27f);
                         V at=p+e*(.57f+.33f*z)+side*((j%2==0?1:-1)*(4+q*(7+z*21)));
-                        Chip(at,e.Bearing+20*(z-.5f),2.6f+3*fade,strong?gilt:iris,pearl);
+                        int chip=strong?gilt:!gilded?iris:j==1?gilt:hunter?frost:0xe5dcff;
+                        if(beast&&j%3==0)chip=BeastInk.scarlet;
+                        Chip(at,e.Bearing+20*(z-.5f),2.6f+3*fade,chip,pearl);
                     }
                 }
             }else if(m.Charging){

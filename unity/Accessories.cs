@@ -6,6 +6,7 @@ namespace Sakiko.Live {
         // Small procedural props in the same dynamic mesh. The UV is an
         // opaque white 5x5 area of the supplied atlas. No texture allocation.
         static readonly V paperUV=new V(1371.5f/1664f,1-15.5f/1664f);
+        internal static V SolidUV {get{return new V(paperUV.x,paperUV.y*Bank.BodyV);}}
         const int outline=0x181925,night=0x323449,blue=0x829bc8,silver=0xe2eefb;
         const int gold=0xd6ae65,light=0xffdf96,shade=0x825f46;
         Color32 baseColor;

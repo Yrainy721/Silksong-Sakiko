@@ -13,7 +13,7 @@ namespace Sakiko.Live {
         void SettlePanels(Input u,V center,float dt,bool init){
             bool turn=!init&&before.face*u.face<0;
             V[] cloth=data.layers[22].xy;
-            if(init||spin!=0){
+            if(init||Pitched){
                 turnAngle=turnFold=turnDrag=0;turnAge=1;
             }else if(turn){
                 float activity=M.Smooth(Math.Max(Math.Max(Math.Abs(u.vx),Math.Abs(before.vx)),Math.Abs(hem)*.7f)/6f);
@@ -43,7 +43,7 @@ namespace Sakiko.Live {
                 float pivot=cord[0].x,scale=1-turnFold*ease;
                 for(int j=0;j<cord.Length;j++)cord[j].x=pivot+(cord[j].x-pivot)*scale;
             }
-            if(grounded&&spin==0){
+            if(grounded&&!Pitched){
                 // Project a grazing train onto the floor by bending from the
                 // belt instead of shearing or cutting off its last ornament.
                 V[] cord=data.layers[13].xy;

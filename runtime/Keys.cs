@@ -22,16 +22,24 @@ namespace Sakiko.Live {
         // health_display disables the parent renderer while a full mask is
         // idle. The parent still owns the empty, refill and breaking frames.
         // Don't pick up matching sprites on the barbs, notice or particle FX.
+        static bool Holder(string node){
+            if(string.IsNullOrEmpty(node))return false;
+            return node=="Health"||node=="Health(Clone)"||
+                node.StartsWith("Health ",StringComparison.Ordinal);
+        }
         internal static bool MaskLayer(string node,string parent){
-            if(node==null)return false;
-            if(node.StartsWith("Health ",StringComparison.Ordinal))return true;
-            return (node=="Idle"||node=="Idle Hive")&&parent!=null&&
-                parent.StartsWith("Health ",StringComparison.Ordinal);
+            if(Holder(node))return true;
+            return (node=="Idle"||node=="Idle Hive")&&Holder(parent);
+        }
+        internal static bool Backboard(string name){
+            return name=="health_backboard"||name=="health_backboard_blue"||
+                   name=="HUD_yellow_health_backboard";
         }
         internal static int Heart(string name){
             if(string.IsNullOrEmpty(name))return -1;
             if(name=="health_backboard")return 3;
             if(name=="health_backboard_blue")return 27;
+            if(name=="HUD_yellow_health_backboard")return 19;
             int n=Frame(name,"idle_v02");
             if(n>=0&&n<5)return Blink(n);
             n=Frame(name,"break_backboard");

@@ -38,7 +38,7 @@ description: 维护《空洞骑士：丝之歌》丰川祥子《旋律的主人�
 在技能目录运行下面命令。使用 Python 3.9+ 标准库，无需解压或加载 DLL。可以单独给出安装包，或同时传入同版 `SHA256SUMS.txt` 与本机游戏目录。
 
 ```powershell
-python scripts/verify_package.py "下载目录/Silksong-Sakiko-v2.0-Wanderer.zip" --sums "下载目录/SHA256SUMS.txt" --game "游戏目录"
+python scripts/verify_package.py "下载目录/Silksong-Sakiko-v2.6.3-EightCrests.zip" --sums "下载目录/SHA256SUMS.txt" --game "游戏目录"
 ```
 
 核对范围是目录、两份运行文件、动作库首尾标识及指定的摘要。报告缺失或不一致时先确认版本与路径，不要直接覆盖安装。

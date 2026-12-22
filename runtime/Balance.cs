@@ -24,12 +24,14 @@ namespace Sakiko.Live {
         void Trunk(V w,out Mat pelvis,out Mat chest,out V center){
             Style q=current;
             float bend=M.Clamp(q.lean,-24,26);
-            float rocker=loadSide*1.8f+q.skew*.19f;
+            float rocker=loadSide*1.8f+q.skew*.19f+airHip*5.3f;
             // The waist carries both sockets. Lean into the support, then
             // counter-rotate the rib cage a little against the driving hip.
             center=w+q.shift+new V(loadReach,(.35f*loadSide-.55f)*travelWeight);
             if(q.seat>0)center=V.Mix(center,SeatPivot,q.seat);
-            pelvis=Mat.Map(w,center,q.lean*.17f+bend*(.21f*travelWeight)+rocker,1);
+            // Swing the pelvis with the rear hip during the flying stride.
+            // Keep the chest and gaze independent of the skirt and boots.
+            pelvis=Mat.Map(w,center,q.lean*.17f+bend*(.21f*travelWeight)+rocker+34*q.pounce,1);
             chest=Mat.Map(w,center,q.lean-.46f*rocker,1);
         }
         static float EaseLimit(float x,float cap,float width){
@@ -84,7 +86,7 @@ namespace Sakiko.Live {
                 V[] points=data.layers[id].xy;
                 for(int i=0;i<points.Length;i++){
                     V q=points[i];
-                    if(spin!=0)q=new V(roll.a*q.x+roll.b*q.y,roll.c*q.x+roll.d*q.y);
+                    if(Pitched)q=new V(roll.a*q.x+roll.b*q.y,roll.c*q.x+roll.d*q.y);
                     q-=waist;
                     float hemDepth=M.Smooth((q.y+5)*.036f);
                     float lead=M.Smooth((q.x+22)/49),side=M.Smooth((-q.x-3)/23);
@@ -96,6 +98,12 @@ namespace Sakiko.Live {
                     float outer=M.Smooth((Math.Abs(q.x)-13)/24);
                     dx+=outer*((q.x<0?-1:1)*6.8f*skirtAir-1.6f*bankDrift);
                     dy-=outer*(2.3f*skirtAir+1.1f*edgeRipple);
+                    // The front edge follows the liner at reduced amplitude.
+                    // The centre still covers the thigh under the bent knee.
+                    dx+=outer*(Math.Sign(q.x)*1.85f*OuterLift-1.2f*BorderSwing);
+                    dy-=outer*1.05f*OuterLift;
+                    dx+=outer*(Math.Sign(q.x)*(1.74f*PanelLoad+2.1f*WheelLoad)-1.2f*Flutter);
+                    dy-=outer*.95f*PanelLoad;
                     dx+=outer*(Math.Sign(q.x)*3.4f*water.belt-2.1f*water.side);
                     dy-=outer*1.9f*water.belt;
                     points[i]+=roll.XY(dx,dy)*hemDepth;

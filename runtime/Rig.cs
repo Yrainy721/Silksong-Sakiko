@@ -83,16 +83,37 @@ namespace Sakiko.Live {
                        RedFall,BeastMemory,Palace,Roots,Sewing,Hive,Ritual,Captive}
     internal struct Reach {
         public V axes,shift;
+        public bool timed;
+        public float time;
+        public void Stamp(float tick){timed=true;time=tick;}
     }
     internal struct Mark {
         public V goal,dx,dy;
         public float amount;
         public V Aim(Reach gear){return goal+dx*gear.axes.x+dy*gear.axes.y+gear.shift*amount;}
     }
-    internal sealed class Clip {
+    internal sealed partial class Clip {
         public GuardCel[] art;
         public string name;
         public bool dagger,longNeedle,cloakless,tool,heart;
+        public Crest crest;
+        public CrestCurve curve;
+        public WheelGuide wheel;
+        public bool Extended {get{return crest>=Crest.Hunter;}}
+        public bool MoonCut {get{return crest==Crest.Shaman&&(route==1||route==2);}}
+        public bool Feral {get{return crest==Crest.Beast||crest==Crest.Rage;}}
+        public bool NewStyle {get{return Feral||crest==Crest.Shaman;}}
+        // The last three banks reuse body names with a different live
+        // hitbox. Expose their true family to posture, grip and fabric.
+        public Crest Family {get{return crest==Crest.OldDrill||crest==Crest.PoweredDash?Crest.Architect:
+            crest==Crest.OldLash?Crest.Witch:crest;}}
+        public bool Expansion {get{return crest>=Crest.Architect;}}
+        public bool Hooked {get{return crest==Crest.Seafarer&&name.EndsWith(" Hook",StringComparison.Ordinal);}}
+        public bool Tension {get{return crest==Crest.Seafarer&&name.EndsWith(" Tear Antic",StringComparison.Ordinal);}}
+        public bool Rip {get{return crest==Crest.Seafarer&&route>=18&&route<=22;}}
+        public bool InWheel {get{return Feral&&(wheel!=null||name.StartsWith("SpinBall",StringComparison.Ordinal));}}
+        public bool Projects {get{return Paired||Directed||curve!=null||wheel!=null;}}
+        public bool DownCut {get{return route==4||route==5||route==13||route==14||route==21;}}
         public string stage;
         public int width,height;
         public Picture[] registered;
@@ -114,9 +135,15 @@ namespace Sakiko.Live {
         public int Count {get{return names.Length;}}
         public Clip(BinaryReader r){
             name=M.Text(r);byte library=r.ReadByte();dagger=library==1;cloakless=library==2;tool=library==3;heart=library==4;
+            crest=dagger||library>=6?(Crest)library:Crest.None;
             kind=(Act)r.ReadByte();route=r.ReadByte();
-            M.Check(library<=5&&heart==(kind==Act.Heart)&&tool==(kind>=Act.Injector&&kind<=Act.Line)&&
+            M.Check(library<=16&&heart==(kind==Act.Heart)&&tool==(kind>=Act.Injector&&kind<=Act.Line)&&
                 (!cloakless||kind!=Act.Attack)&&(!dagger||route<=10),"body library");
+            if(Extended)M.Check(route==0?(kind==Act.LungePrep||kind==Act.Recovery||(NewStyle||Expansion)&&(kind==Act.Bind||kind==Act.Charge)):
+                (kind==Act.Attack&&(route==1||route==2||route==3||route==4||route==6||route==7||route==9||
+                 crest==Crest.Reaper&&(route==13||route==17)||Feral&&(route==11||route==12)||
+                 Family==Crest.Architect&&(route==13||route==14||route==15)||
+                 Family==Crest.Witch&&(route==8||route==13||route==16)||Rip)),"crest route");
             if(library==5){
                 stage=M.Text(r);
                 M.Check(route==0&&(kind>=Act.Shrine||kind==Act.Music),"stage track");
@@ -126,7 +153,7 @@ namespace Sakiko.Live {
                 }
             }
             int n=r.ReadByte();fps=r.ReadSingle();
-            M.Check(n>0&&n<120&&fps>0&&fps<400&&route<=10&&kind<=Act.Captive,"clip");
+            M.Check(n>0&&n<120&&fps>0&&fps<400&&route<=22&&kind<=Act.Captive,"clip");
             names=new string[n];aliases=new string[n];
             for(int i=0;i<n;i++){names[i]=M.Text(r);aliases[i]=names[i]+"#"+name;}
             if(width>0){
@@ -143,7 +170,7 @@ namespace Sakiko.Live {
                     registered[i]=pic;
                 }
             }
-            if(kind>=Act.SilkRush){
+            if(kind>=Act.SilkRush||(NewStyle||Expansion)&&kind==Act.Bind){
                 repeat=r.ReadByte();
                 M.Check(!dagger&&route==0&&(repeat==255||repeat<n),"skill loop");
             }
@@ -162,10 +189,13 @@ namespace Sakiko.Live {
                 }
             }
             if(route!=0){
-                M.Check(dagger&&kind==Act.Attack,"crest");
+                M.Check((dagger||Extended)&&kind==Act.Attack,"crest");
                 if(Paired)M.Check(n==(route==1?4:5)&&fps==25,"paired cut clock");
+                if(DaggerDown)M.Check(n==7&&fps==25,"down cut clock");
                 if(Directed)M.Check(n==5&&fps==(route==3?25:18),"upper or running cut clock");
                 scale=V.Read(r);position=V.Read(r);longNeedle=r.ReadByte()!=0;
+                if(route==11||route==12){wheel=new WheelGuide(r,n);return;}
+                if(Extended){curve=new CrestCurve(r,MoonCut);return;}
                 keys=new Mark[n];
                 for(int i=0;i<n;i++)keys[i]=new Mark{goal=V.Read(r),amount=r.ReadSingle(),dx=V.Read(r),dy=V.Read(r)};
             }
@@ -179,11 +209,15 @@ namespace Sakiko.Live {
             float u=1-t;
             return a+(b-a)*t*t*(3-2*t)+t*u*(u*Tangent(a-p,b-a)-t*Tangent(b-a,q-b));
         }
-        public bool Paired {get{return route==1||route==2;}}
-        public bool Directed {get{return route==3||route==7||route==8;}}
+        public bool Paired {get{return dagger&&(route==1||route==2);}}
+        public bool DaggerDown {get{return dagger&&(route==4||route==5);}}
+        public bool Directed {get{return dagger&&(route==3||route==7||route==8);}}
         public V Target(float frame,Reach gear){
+            if(wheel!=null)return wheel.Rim(new V(),wheel.Degrees(frame),gear);
+            if(curve!=null)return curve.Sample(this,frame,gear).point;
             if(Directed)return new DirectedCut(this,frame).Aim(gear);
-            if(Paired)return new CutSweep(this,frame).Aim(gear);
+            if(Paired)return new CutSweep(this,gear.timed?gear.time:frame).Aim(gear);
+            if(DaggerDown)return DownArc.Point(this,frame,gear);
             int i=Math.Min((int)frame,Count-1),j=Math.Min(i+1,Count-1);
             V a=keys[i].Aim(gear);if(i==j||frame==i)return a;
             V b=keys[j].Aim(gear),p=keys[Math.Max(0,i-1)].Aim(gear),q=keys[Math.Min(Count-1,j+1)].Aim(gear);
@@ -307,6 +341,34 @@ namespace Sakiko.Live {
             }
             clip=null;return false;
         }
+        public readonly Dictionary<string,Clip> beast=new Dictionary<string,Clip>(StringComparer.Ordinal);
+        public readonly Dictionary<string,Clip> rage=new Dictionary<string,Clip>(StringComparer.Ordinal);
+        public readonly Dictionary<string,Clip> shaman=new Dictionary<string,Clip>(StringComparer.Ordinal);
+        public readonly Dictionary<string,Clip> architect=new Dictionary<string,Clip>(StringComparer.Ordinal);
+        public readonly Dictionary<string,Clip> witch=new Dictionary<string,Clip>(StringComparer.Ordinal);
+        public readonly Dictionary<string,Clip> seafarer=new Dictionary<string,Clip>(StringComparer.Ordinal);
+        public readonly Dictionary<string,Clip> poweredDash=new Dictionary<string,Clip>(StringComparer.Ordinal);
+        public readonly Dictionary<string,Clip> oldDrill=new Dictionary<string,Clip>(StringComparer.Ordinal);
+        public readonly Dictionary<string,Clip> oldLash=new Dictionary<string,Clip>(StringComparer.Ordinal);
+        public Dictionary<string,Clip> Armory(Crest c){
+            switch(c){
+                case Crest.Architect:return architect;
+                case Crest.Witch:return witch;
+                case Crest.Seafarer:return seafarer;
+                case Crest.PoweredDash:return poweredDash;
+                case Crest.OldDrill:return oldDrill;
+                case Crest.OldLash:return oldLash;
+                case Crest.Beast:return beast;
+                case Crest.Shaman:return shaman;
+                case Crest.Rage:return rage;
+                case Crest.Hunter:return hunter;
+                case Crest.Reaper:return reaper;
+                case Crest.Wanderer:return wanderer;
+                default:throw new InvalidDataException("Unmapped weapon");
+            }
+        }
+        public readonly Dictionary<string,Clip> hunter=new Dictionary<string,Clip>(StringComparer.Ordinal);
+        public readonly Dictionary<string,Clip> reaper=new Dictionary<string,Clip>(StringComparer.Ordinal);
         public readonly Dictionary<string,Clip> wanderer=new Dictionary<string,Clip>(StringComparer.Ordinal);
         public readonly Dictionary<string,int> index=new Dictionary<string,int>(StringComparer.Ordinal);
         public string[] names;
@@ -358,10 +420,10 @@ namespace Sakiko.Live {
             M.Check(length>200000&&length<12000000,"file size");
             using(var stream=new MemoryStream(File.ReadAllBytes(path),false))
             using(var r=new BinaryReader(stream)){
-                M.Check(Encoding.ASCII.GetString(r.ReadBytes(8))=="SAKI0132","header");
+                M.Check(Encoding.ASCII.GetString(r.ReadBytes(8))=="SAKI0240","header");
                 int n=r.ReadUInt16(),slots=r.ReadUInt16(),clips=r.ReadUInt16(),samples=r.ReadUInt16();
                 gaitFrames=r.ReadUInt16();
-                M.Check(n==318&&slots==104&&clips==869&&samples==121&&gaitFrames==51,"counts");
+                M.Check(n==318&&slots==104&&clips==1023&&samples==121&&gaitFrames==51,"counts");
                 parent=new int[n];names=new string[n];
                 for(int i=0;i<n;i++){
                     names[i]=M.Text(r);index.Add(names[i],i);
@@ -424,7 +486,8 @@ namespace Sakiko.Live {
                         if(!scenes.TryGetValue(c.name,out choices))scenes.Add(c.name,choices=new List<Clip>(1));
                         if(c.captures!=null)captureLibraries.Add(c.stage);
                         choices.Add(c);sceneCount++;
-                    }else (c.heart?hearts:c.tool?tools:c.dagger?wanderer:c.cloakless?cloakless:knight).Add(c.name,c);
+                    }else if(c.Extended)Armory(c.crest).Add(c.name,c);
+                    else (c.heart?hearts:c.tool?tools:c.dagger?wanderer:c.cloakless?cloakless:knight).Add(c.name,c);
                 }
                 int aquatic=0,cells=0;
                 foreach(Clip c in knight.Values)if(c.kind==Act.Water){aquatic++;cells+=c.Count;}
@@ -437,7 +500,9 @@ namespace Sakiko.Live {
                 hud=Art(r,1024,1024);title=Art(r,2176,1088);
                 int bytes=r.ReadInt32();M.Check(bytes>0&&bytes<8000000&&stream.Position+bytes+4==length,"atlas");
                 png=r.ReadBytes(bytes);
-                M.Check(Encoding.ASCII.GetString(r.ReadBytes(4))=="DONE"&&wanderer.Count==14,"complete");
+                M.Check(Encoding.ASCII.GetString(r.ReadBytes(4))=="DONE"&&wanderer.Count==14&&hunter.Count==13&&reaper.Count==18&&
+                    beast.Count==31&&rage.Count==5&&shaman.Count==15&&architect.Count==17&&witch.Count==20&&
+                    seafarer.Count==31&&poweredDash.Count==1&&oldDrill.Count==2&&oldLash.Count==1,"complete");
             }
         }
     }

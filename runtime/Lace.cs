@@ -39,17 +39,24 @@ namespace Sakiko.Live {
             float wind=.86f*liningFlow+.23f*hem-.80f*lift+hand+5*edgeRipple-3*bankDrift;
             wind+=8.4f*water.wake-5.7f*water.lace-3*water.swell;
             if(water.lace!=0)wind+=2.7f*water.lace*M.Wave(.75f*clock-.14f);
+            // The held side works as a short chain below the fingers.
+            // Feed the lining's earlier impulse into its belly, and the
+            // slower turnaround into the border. Never move the pinch.
+            float air=OuterLift,side=BorderSwing;
+            wind+=4.1f*side-2.9f*air;
+            // The pin stays fixed to the lifting fingers during the whole turn.
+            wind+=3.6f*Flutter-2.2f*PanelLoad-4.1f*WheelLoad+.14f*lagAngle;
             float turnOut=8*current.twirl+current.flare*.28f;
             float drag=M.Clamp((wind-turnOut)*strength,-23,23);
             float root=laceCrown.Follow(.35f*drag,7.45f,.85f,dt,init);
             float mid=laceBelly.Follow(.66f*drag+.53f*root,5.35f,.71f,dt,init);
-            float rim=laceBorder.Follow(.75f*mid+.46f*drag,4.48f,.65f,dt,init);
+            float rim=laceBorder.Follow(.75f*mid+.46f*drag+(2.3f*side-1.8f*air)*strength,4.48f,.65f,dt,init);
             laceScallop.Follow(.84f*rim+.35f*drag,4.04f,.62f,dt,init);
             laceWeight=1-.78f*SongRelease;
             // Adda4 is the single interior control weighted into the loose
             // return fold. Its weight vanishes at BOTH ends of the span.
             float drape=M.Clamp((43-relative.Mag)*.29f+trail.y*.53f-lift*.19f,-5,6);
-            float sag=pleat.Follow(drape*strength-2.1f*water.belt,5.6f,.79f,dt,init);
+            float sag=pleat.Follow((drape-1.3f*air)*strength-2.1f*water.belt,5.6f,.79f,dt,init);
             pleatShift=new Mat{a=1,d=1,x=-.19f*mid*laceWeight,y=sag*laceWeight};
         }
         float LaceBend(int id){

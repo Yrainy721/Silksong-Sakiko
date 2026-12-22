@@ -1,4 +1,4 @@
-"""Read-only Sakiko v2.0 package check. No DLL is loaded."""
+"""Read-only Sakiko v2.6.3 package check. No DLL is loaded."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -29,7 +29,7 @@ def main():
             check(arc.getinfo(name).file_size < 32*1024*1024, "Unexpected size")
             data = arc.read(name)
             if name.endswith(".skr"):
-                check(data.startswith(b"SAKI0132") and data.endswith(b"DONE"), "Unexpected rig format")
+                check(data.startswith((b"SAKI0132", b"SAKI0240")) and data.endswith(b"DONE"), "Unexpected rig format")
             else:
                 check(data.startswith(b"MZ"), "Invalid DLL header")
             if args.game:

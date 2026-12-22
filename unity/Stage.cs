@@ -105,7 +105,7 @@ namespace Sakiko.Live {
         // centre. Only add its near ribs and socket. The untinted steel
         // and the far side of the basket still share the original mesh.
         void Cup(Motion state,Color32 tint,float weight){
-            V along=V.Ray(state.blade,1);
+            V along=V.Ray(state.DrawBearing,1);
             V center=state.wrist+along*(11+4*(1-weight));
             V cross=new V(-along.y,along.x)*16;
             V depth=along*(4+8*weight);
@@ -130,6 +130,23 @@ namespace Sakiko.Live {
             }
             int[] w=a.triangles;
             for(int i=0;i<w.Length;i+=3)Triangle(start+w[i],start+w[i+1],start+w[i+2]);
+        }
+        // The atlas has a separate strip of triangles for the blade.
+        // Its extension weights start at the socket (raw V 55.2). Send
+        // those faces behind the hair and draw the rest at the normal
+        // weapon slot, reusing the very same vertices along the seam.
+        void SplitSteel(Layer part,Color32 tint,bool far){
+            if(far){
+                TipVertex=np;
+                ink=new Color32(Mul(part.red,tint.r),Mul(part.green,tint.g),Mul(part.blue,tint.b),Mul(part.alpha,tint.a));
+                for(int i=0;i<part.xy.Length;i++)Push(part.xy[i],part.points[i].uv);
+            }
+            int[] faces=part.triangles;
+            for(int i=0;i<faces.Length;i+=3){
+                int a=faces[i],b=faces[i+1],c=faces[i+2];
+                bool edge=part.points[a].edge>0||part.points[b].edge>0||part.points[c].edge>0;
+                if(edge==far)Triangle(TipVertex+a,TipVertex+b,TipVertex+c);
+            }
         }
         public int PalmVertex=-1;
         void GuardArt(Motion state,Color32 tint,bool fingers){
@@ -163,7 +180,12 @@ namespace Sakiko.Live {
             if(pass==Pass.Whole&&capture==null)Resonance(state,tint);
             if(state.wings.open>0&&!rearArm)StageWings(state.DisplayWings,tint);
             var stack=state.stack;bool omit=away||state.Stowed,lyre=state.HasLyre,spread=state.SpreadPalm;
-            bool underChin=!omit&&state.BelowChin&&pass==Pass.Whole;
+            bool behind=!omit&&state.BehindLocks&&pass==Pass.Whole&&!hem&&!state.BackVisible;
+            bool underChin=!behind&&!omit&&state.BelowChin&&pass==Pass.Whole;
+            if(behind){
+                if(capture==null)Accents(state,tint);
+                SplitSteel(state.data.layers[116],tint,true);
+            }
             // The bare arm is on the far side. Split at the metal only.
             // The curled fingers are behind the rest of her, even when
             // a ring is not available and the two passes are combined.
@@ -195,6 +217,7 @@ namespace Sakiko.Live {
                     // gloved arm and its cuff in front, with no duplicate blade.
                     // Luminous inlays follow the blade's depth, under its steel,
                     // the painted fingers and the raised lip of the basket.
+                    if(behind&&a.id==116){SplitSteel(a,tint,false);continue;}
                     if(a.id==(underChin?78:116)&&!omit&&pass==Pass.Whole&&capture==null)
                         Accents(state,tint);
                     if(underChin){

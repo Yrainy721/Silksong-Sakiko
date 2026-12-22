@@ -32,7 +32,7 @@ public sealed partial class SakikoMotion {
                 else if(n.StartsWith("hornet_dagger_slash_effect",StringComparison.Ordinal)||
                         n.StartsWith("hornet_dagger_down_thrust_effect",StringComparison.Ordinal)||
                         n.StartsWith("Hornet_slash_up_effect",StringComparison.Ordinal)||
-                        n.StartsWith("Hornet_wall_slash_effect",StringComparison.Ordinal))mode=1;
+                        n.StartsWith("Hornet_wall_slash_effect",StringComparison.Ordinal))mode=9;
                 else {Clear();return;}
             }
             original.GetVertices(vertices);original.GetColors(rgba);
@@ -49,10 +49,22 @@ public sealed partial class SakikoMotion {
             Color32 ice=new Color32(233,248,255,255);
             Color32 violet=new Color32(152,158,242,255);
             Color32 amber=new Color32(255,211,131,255);
+            // Keep the original silhouette, fade and damage clock. A single
+            // cool edge ties the four crest palettes to the white rapier.
+            // Leave enough white in the native silhouette to separate
+            // a warm cutting edge from the translucent coloured wake.
+            if(mode==4){violet=new Color32(165,212,250,255);ice=new Color32(253,254,255,255);}
+            if(mode==5){violet=new Color32(215,200,249,255);ice=new Color32(255,250,239,255);}
+            // Normal Beast keeps its cool native wash behind the red seam.
+            // Only dedicated frenzy sprites take the deeper crimson tint.
+            if(mode==6){violet=new Color32(186,16,40,255);ice=new Color32(255,235,193,255);}
+            if(mode==7){violet=new Color32(189,186,245,255);ice=new Color32(252,249,255,255);}
+            if(mode==8){violet=new Color32(255,220,155,255);ice=new Color32(255,255,249,255);}
+            if(mode==9){violet=new Color32(202,210,251,255);ice=new Color32(245,253,255,255);}
             for(int i=0;i<count;i++){
                 var v=vertices[i];
                 float t=Mathf.Clamp01((narrow?v.y-lo.y:v.x-lo.x)/length);
-                Color32 tone=mode==1?Color32.Lerp(violet,ice,t):
+                Color32 tone=mode==1||mode>=4?Color32.Lerp(violet,ice,t):
                     mode==2?Color32.Lerp(amber,ice,t):Color32.Lerp(ice,amber,t);
                 Color32 c=rgba[i];
                 rgba[i]=new Color32((byte)((c.r*tone.r+127)/255),(byte)((c.g*tone.g+127)/255),
@@ -90,7 +102,27 @@ public sealed partial class SakikoMotion {
         for(int j=0;j<blades.Count;j++)AddTone(blades[j],palette);
         blades.Clear();
     }
+    // Scythe charge is the only stroke here painted by SpriteRenderer.
+    // Preserve opacity, including changes made by the native Animator.
+    SpriteRenderer chargeTrail;
+    Color trailNative,trailApplied;
+    bool trailTinted;
+    void ChargeTone(bool live){
+        var r=chargeTrail;
+        if(!r){trailTinted=false;return;}
+        Color c=r.color;
+        bool same=trailTinted&&c.r==trailApplied.r&&c.g==trailApplied.g&&c.b==trailApplied.b;
+        if(same){c.r=trailNative.r;c.g=trailNative.g;c.b=trailNative.b;}
+        if(!live||!r.enabled||r.forceRenderingOff||!r.gameObject.activeInHierarchy||!r.sprite){
+            if(same)r.color=c;
+            trailTinted=false;return;
+        }
+        trailNative=c;
+        c.g*=.94f;c.b*=.80f;
+        r.color=c;trailApplied=r.color;trailTinted=true;
+    }
     void StopTones(){
+        ChargeTone(false);chargeTrail=null;
         for(int i=0;i<tones.Count;i++)tones[i].End();
         tones.Clear();effectHero=null;weaponRoot=null;
     }
@@ -98,6 +130,7 @@ public sealed partial class SakikoMotion {
         if(effectFault)return;
         try{
             if(!shown||hidden!=native||!hero||!source){
+                ChargeTone(false);
                 if(tones.Count>0)for(int i=0;i<tones.Count;i++)tones[i].Clear();
                 if(!hero||!source)StopTones();
                 return;
@@ -111,16 +144,47 @@ public sealed partial class SakikoMotion {
                 AddTone("Special Attacks/Parry Thread",1);
                 AddTone("Special Attacks/Parry DashBurst",1);
                 AddTone("Special Attacks/Parry Clash Effect",3);
+                AddTone("Special Attacks/Sphere Flash",9);
+                AddTone("Special Attacks/Sphere Ball/Ball",9);
                 AddTone("Bind Effects/Bind Silk",3);
-                if(root&&root.name=="Wanderer"){
-                    BindBlades(group.NormalSlashObject,1);BindBlades(group.AlternateSlashObject,1);
-                    BindBlades(group.UpSlashObject,1);BindBlades(group.DownSlashObject,1);
-                    BindBlades(group.AltDownSlashObject,1);BindBlades(group.WallSlashObject,1);
-                    BindBlades(group.DashStab,1);BindBlades(group.DashStabAlt,1);
-                    BindBlades(group.ChargeSlash,2);BindBlades(root,0);
-                    AddTone("Effects/Wanderer DashCombo Burst",1);
+                var crest=CrestWeapons.Identify(root);
+                if(crest!=Crest.None){
+                    int tone=crest==Crest.Wanderer?9:crest==Crest.Hunter?4:crest==Crest.Beast?5:crest==Crest.Reaper?7:1;
+                    BindBlades(group.NormalSlashObject,tone);BindBlades(group.AlternateSlashObject,tone);
+                    BindBlades(group.UpSlashObject,tone);BindBlades(group.DownSlashObject,tone);
+                    if(tone!=1)BindBlades(group.AltUpSlashObject,tone);
+                    BindBlades(group.AltDownSlashObject,tone);BindBlades(group.WallSlashObject,tone);
+                    BindBlades(group.DashStab,tone);BindBlades(group.DashStabAlt,tone);
+                    BindBlades(group.ChargeSlash,tone==1?2:8);
+                    if(crest==Crest.Reaper){
+                        var upper=root.transform.Find("DashUpper Slash");
+                        var down=root.transform.Find("DownSlash New");
+                        if(upper)BindBlades(upper.gameObject,tone);
+                        if(down)BindBlades(down.gameObject,tone);
+                        if(group.ChargeSlash)chargeTrail=group.ChargeSlash.GetComponent<SpriteRenderer>();
+                    }else if(crest==Crest.Beast||crest==Crest.Shaman){
+                        foreach(string id in new[]{"DashSlash","SpinSlash","SpinSlashRage","Slash Rage",
+                               "AltSlash Rage","UpSlash Rage","WallSlash Rage","DashSlash Rage"}){
+                            var effect=root.transform.Find(id);
+                            if(effect)BindBlades(effect.gameObject,
+                                crest==Crest.Beast&&id.EndsWith("Rage",StringComparison.Ordinal)?6:tone);
+                        }
+                    }else if(crest==Crest.Architect||crest==Crest.Witch||crest==Crest.Seafarer){
+                        string[] names=crest==Crest.Architect?
+                            new[]{"DownSlash New","DownSlash New Charged","Dash Stab Charged"}:
+                            crest==Crest.Witch?new[]{"DownSlash New","RevengeSlash","Dash Stab Parent"}:
+                            new[]{"Downstab","Dash Stab","Slash Tear","AltSlash Tear","UpSlash Tear","Downstab Tear","Dash Attack Tear"};
+                        foreach(string id in names){
+                            var effect=root.transform.Find(id);
+                            if(effect)BindBlades(effect.gameObject,1);
+                        }
+                    }else if(crest==Crest.Wanderer){
+                        BindBlades(root,0);
+                        AddTone("Effects/Wanderer DashCombo Burst",9);
+                    }
                 }
             }
+            ChargeTone(true);
             for(int i=0;i<tones.Count;i++)tones[i].Apply(effectVertices,effectColors);
         }catch(Exception ex){
             effectFault=true;StopTones();Logger.LogWarning("Native slash colours restored. "+ex.Message);

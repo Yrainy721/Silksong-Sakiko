@@ -370,8 +370,8 @@ for(const c of meta.clips){
    const a=ranges[routes[route]];
    item.profile={scale:a.scale,pos:a.pos,long:!!a.long};
    item.keys=frames.map((f,i)=>{
-    if([1,2,3,7,8].includes(route)){
-      assert.equal(name,({1:'SlashAlt',2:'Slash',3:'UpSlash',7:'Wanderer Dash Attack',8:'Wanderer Dash Attack Alt'})[route]);
+    if([1,2,3,4,5,7,8].includes(route)){
+      assert.equal(name,({1:'SlashAlt',2:'Slash',3:'UpSlash',4:'DownSlashAlt',5:'DownSlash',7:'Wanderer Dash Attack',8:'Wanderer Dash Attack Alt'})[route]);
       assert.equal(directedCuts[name].length,frames.length);
       return directedCuts[name][i];
     }
@@ -381,7 +381,7 @@ for(const c of meta.clips){
     // Replace them here instead of moving the other character's wrist.
     // Only inactive cells are authored here. Recover to a close guard so
     // that another attack can extend from it without a second wind-up.
-    const goals={'Wall Slash':[-124,56],'DownSlashAlt':[132,54],'DownSlash':[133,49],
+    const goals={'Wall Slash':[-124,56],
      'Wanderer RecoilStab':[131,46],
      'Slash_Charged':i===0?[139,-37]:[137,21],'Copy of Slash_Charged':[137,21]};
     const g=v.weight>0?v.goal:(goals[name]||v.goal);
@@ -440,6 +440,14 @@ assert.deepEqual([main.length,bare.length,tools.length,hearts.length,secondary.l
 assert.equal(tools.reduce((n,c)=>n+c.frames.length,0),313);
 assert.equal(new Set(words.map(w=>[w.stage||(w.heart?'heart':w.tool?'tool':w.cloakless?'bare':w.dagger?'dagger':'main'),w.name].join('/'))).size,words.length);
 assert(!words.some(o=>o.name==='Quick Craft Silk'||!actionNames.includes(o.move)));
+const crestStrokes=require('./crest-strokes.cjs');
+const profiles=json('crests');
+const ids={Hunter:6,Reaper:7,Beast:8,Shaman:9,Rage:10,
+ Architect:11,Witch:12,Seafarer:13,PoweredDash:14,OldDrill:15,OldLash:16};
+assert(profiles.every(w=>ids[w.crest]&&actionNames.includes(w.move)));
+words.push(...profiles);
+assert.equal(words.length,1023);
+assert.equal(new Set(profiles.map(w=>w.crest+'/'+w.name)).size,profiles.length);
 async function save(){
 const rear=require('./rear.cjs').createBack(getLayer,measure);
 const guardCels=require('./guard-cels.cjs').prepare(shapes,words,tip.xy,baseEdge.xy);
@@ -451,7 +459,7 @@ const u=x=>{buf.writeUInt16LE(x,at);at+=2};
 const f=x=>{assert(Number.isFinite(x));buf.writeFloatLE(x,at);at+=4};
 const raw=b=>{b.copy(buf,at);at+=b.length};
 const str=x=>{const b=Buffer.from(x,'utf8');u(b.length);raw(b)};
-raw(Buffer.from('SAKI0132'));u(bones.length);u(shapes.size);u(words.length);u(matrices.length);u(stride.length);
+raw(Buffer.from('SAKI0240'));u(bones.length);u(shapes.size);u(words.length);u(matrices.length);u(stride.length);
 for(const b of bones){str(b.name);u(b.parent?b.parent.index:65535)}
 function writeLayer(layer){
  byte(layer.s);str(layer.k);byte(layer.clip?1:0);byte(layer.mask);u(layer.n);u(layer.idx.length);
@@ -473,7 +481,7 @@ for(const rows of controls){
  u(rows.length);for(const [i,g,normal] of rows){u(i);f(g);f(normal)}
 }
 for(const w of words){
- str(w.name);byte(w.stage?5:w.heart?4:w.tool?3:w.cloakless?2:+w.dagger);byte(actionNames.indexOf(w.move));byte(w.route);
+ str(w.name);byte(w.crest?ids[w.crest]:w.stage?5:w.heart?4:w.tool?3:w.cloakless?2:+w.dagger);byte(actionNames.indexOf(w.move));byte(w.route);
  if(w.stage){
    str(w.stage);
    if(w.rect){u(w.rect[0]);u(w.rect[1]);}
@@ -483,13 +491,16 @@ for(const w of words){
    assert.equal(w.pins.length,w.frames.length);
    for(const pin of w.pins)for(const value of pin)u(value);
  }
- if(skills.states.includes(w.move)||sceneMap.states.includes(w.move))byte(w.wrap===2||w.wrap===6?255:w.loop);
+ if(skills.states.includes(w.move)||sceneMap.states.includes(w.move)||w.crest&&w.move==='Bind')byte(w.wrap===2||w.wrap===6?255:w.loop);
  if(w.capture)captures.write(w.capture,{str,byte,f});
  if(w.move==='Water'){
   byte(w.wrap===2?255:w.loop);w.depth.forEach(pair=>pair.forEach(f));
  }
  if(w.route){
-  w.profile.scale.forEach(f);w.profile.pos.forEach(f);byte(+w.profile.long);w.keys.forEach(r=>r.forEach(f));
+  w.profile.scale.forEach(f);w.profile.pos.forEach(f);byte(+w.profile.long);
+   if(w.wheel){w.wheel.arc.forEach(f);w.wheel.poly.forEach(row=>row.forEach(f));}
+   else if(w.curve)crestStrokes.write(w.curve,{str,byte,f});
+   else w.keys.forEach(r=>r.forEach(f));
  }
 }
 guardCels.write({byte,f,str});
@@ -503,7 +514,7 @@ for(const [name,art] of [['keyboard',icons],['marquee',title]]){
 }
 int(png.length);raw(png);raw(Buffer.from('DONE'));assert(at<=buf.length);
 const out=buf.subarray(0,at);fs.writeFileSync(p.join(build,'Sakiko.skr'),out);
-const manifest={version:'2.0.0',visuals:{hud:hash(icons),title:hash(title)},guardCels:guardCels.info,game:meta.gameVersion,stem,dimensions:[1664,2048],atlas:hash(png),joints:bones.length,groups:shapes.size,back:rear.info,interactions:interactions.size,water:swimming.size,endings:endings.length,cloakless:bare.length,tools:tools.length,hearts:hearts.length,skills:skills.routes.size,scenes:secondary.length,pictures:pictureClips.length,vertices:multi.length,maxWeights,over4:multi.filter(x=>x.inf.length>4).length,maxErr,bytes:out.length,sha256:hash(out),motionCount:words.length,dagger:words.filter(x=>x.dagger).length,tip,baseEdge,grip:{cuffLocal,hiltLocal},words};
+const manifest={version:'2.6.3',architect:profiles.filter(o=>['Architect','PoweredDash','OldDrill'].includes(o.crest)).length,witch:profiles.filter(o=>['Witch','OldLash'].includes(o.crest)).length,seafarer:profiles.filter(o=>o.crest==='Seafarer').length,beast:profiles.filter(o=>o.crest==='Beast').length,rage:profiles.filter(o=>o.crest==='Rage').length,shaman:profiles.filter(o=>o.crest==='Shaman').length,hunter:profiles.filter(o=>o.crest==='Hunter').length,reaper:profiles.filter(o=>o.crest==='Reaper').length,visuals:{hud:hash(icons),title:hash(title)},guardCels:guardCels.info,game:meta.gameVersion,stem,dimensions:[1664,2048],atlas:hash(png),joints:bones.length,groups:shapes.size,back:rear.info,interactions:interactions.size,water:swimming.size,endings:endings.length,cloakless:bare.length,tools:tools.length,hearts:hearts.length,skills:skills.routes.size,scenes:secondary.length,pictures:pictureClips.length,vertices:multi.length,maxWeights,over4:multi.filter(x=>x.inf.length>4).length,maxErr,bytes:out.length,sha256:hash(out),motionCount:words.length,dagger:words.filter(x=>x.dagger).length,tip,baseEdge,grip:{cuffLocal,hiltLocal},words};
 fs.writeFileSync(p.join(dir,'motion.json'),JSON.stringify(manifest,null,2));
 console.log(JSON.stringify({...manifest,words:undefined,tip:tip.xy,baseEdge:baseEdge.xy}));
 }

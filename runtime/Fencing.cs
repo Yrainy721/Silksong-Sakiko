@@ -12,8 +12,26 @@ namespace Sakiko.Live {
             int i=Math.Min((int)f,c.Count-1),j=Math.Min(i+1,c.Count-1);
             return M.Mix(c.keys[i].amount,c.keys[j].amount,M.Smooth(f-i));
         }
+        // Wanderer has no CrestCurve. Sample the same illuminated cells as
+        // the rapier so the trail stops before the return to idle.
+        internal float DaggerLight {get{
+            Clip c=before.clip;
+            float t=before.BladeFrame;
+            if(c.Paired){
+                float end=c.route==1?2.22f:2.81f;
+                return 1-M.Smooth((t-end+.22f)/.44f);
+            }
+            if(c.DaggerDown)return t<1?0:1-M.Smooth((t-3.52f)/.48f);
+            if(c.Directed){
+                float cell=c.route==3?t:(t-2)*(25f/c.fps);
+                return cell<0?0:1-M.Smooth((cell-2.38f)/.62f);
+            }
+            return Contact(c,t);
+        }}
         void Fight(ref Style q,Input u,float progress,bool leap){
             Clip c=u.clip;int path=c.route;
+            if(c.wheel!=null){WheelPose(ref q,u);return;}
+            if(c.curve!=null){CrestFight(ref q,u,leap);return;}
             bool high=path==3,down=path==4||path==5,wall=path==6;
             bool dash=path==7||path==8,charged=path==9,low=path==10;
             float frame=u.frame;
@@ -43,8 +61,10 @@ namespace Sakiko.Live {
             float front=22,rear=24;
             if(path==1||path==2){
                 bool first=path==1;
-                cut=new CutSweep(c,frame);
-                float sweep=cut.turn,drive=cut.drive,pull=cut.returning;
+                beatPair=new PairBeat(first,frame);
+                cut=new CutSweep(c,u.BladeFrame);
+                float sweep=beatPair.turn,drive=beatPair.drive,pull=beatPair.returning;
+                if(c.take==CutVersion.Full231){sweep=cut.turn;drive=cut.drive;pull=cut.returning;}
                 // The torso leads the point. Keep the skirt hand on the hem.
                 float wind=M.Smooth((frame-.16f)/(first?1.50f:2.00f))*(1-.82f*pull);
                 q.shift.x+=(first?10:6)*drive-4*wind+2.4f*pull;
@@ -152,6 +172,8 @@ namespace Sakiko.Live {
         // frame. Ease the elbow from its current bend, never the attack clock.
         void FenceArm(Input u,bool init,float dt,float la,float lb){
             int path=u.clip.route;
+            if(u.clip.wheel!=null){WheelArm(u,init,dt,la,lb);return;}
+            if(u.clip.curve!=null){CrestArm(u,init,dt,la,lb);return;}
             if(u.clip.Paired){SweepArm(u,la,lb);return;}
             if(u.clip.Directed){DirectedArm(u,la,lb);return;}
             V plain=u.clip.Target(u.frame,new Reach());
@@ -185,11 +207,28 @@ namespace Sakiko.Live {
         void FinishStroke(ref Style q,Act a,bool leap,bool move){
             // Open the guard into the walk / fall without first returning
             // to full rest. A re-strike can interrupt any part of this path.
+            // These strokes already return to the sampled flight pose or
+            // standing guard. Do not add a second step or tug the hem again.
+            if(followPose&&(jump.free||a==Act.Rest&&!leap))return;
             float t=M.Sat((.20f-hold)/.20f);
+            if(jump.free){
+                // The point is already coming out of a slash. Fold the elbow
+                // toward a moving airborne target, never a standing hold.
+                float duration=jump.crest==Crest.Wanderer?.118f:jump.crest==Crest.Hunter?.142f:
+                    jump.crest==Crest.Beast?.106f:jump.crest==Crest.Rage?.096f:jump.crest==Crest.Shaman?.164f:
+                    jump.crest==Crest.Architect?.121f:jump.crest==Crest.Witch?.157f:jump.crest==Crest.Seafarer?.139f:.183f;
+                float ret=Ramp(t*.20f,.015f,duration);
+                if(!directReturn){
+                    q.grip=V.Mix(new V(27,11),q.grip,ret);
+                    q.carry*=ret;
+                }
+                q.free-=4*(1-ret);
+                return;
+            }
             float mix=M.Smooth((t-.17f)/.79f);
-            bool high=lastPath==3;
+            bool high=lastPath==3||lastPath==17||lastPath==20;
             float tilt=high?-4:lastPath==2?2:lastPath==1?20:lastPath==7||lastPath==8?7:14;
-            if(q.carry>0){
+            if(q.carry>0&&!directReturn){
                 q.angle=M.Mix(tilt+(leap?0:3),q.angle,mix);
                 q.grip=V.Mix(new V(23,13),new V(11,28),mix);
                 // Keep a level fencing grip while the forearm comes down.

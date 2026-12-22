@@ -20,7 +20,7 @@ namespace Sakiko.Live {
         public float WallShift {get;private set;}
         float wallExit,wallOrigin;
         bool OnWall(Clip c){
-            return c.kind==Act.Wall||c.kind==Act.WallRun||c.kind==Act.ThrowWall||
+            return (c.Extended&&c.route==6)||c.kind==Act.Wall||c.kind==Act.WallRun||c.kind==Act.ThrowWall||
                    c.name=="Walljump Antic"||c.name=="Wall Scramble End"||c.name=="Scuttle Climb"||
                    c.name=="Scuttle Climb End"||c.name=="WebShot Antic W"||(webWall&&c.kind==Act.Web)||
                    (c.kind==Act.Uncloaked&&c.name=="Wall Slash");
@@ -39,7 +39,7 @@ namespace Sakiko.Live {
                 WallShift=wallOrigin*u.face*(1-M.Smooth(wallExit));
             }
         }
-        float impact;
+        float impact,stepDown,landRoll;
         static bool FlightDash(string n){
             return n=="Air Dash"||n=="Sprint Air"||n=="Sprint Air Loop"||n=="Sprint Air Short";
         }
@@ -137,7 +137,15 @@ namespace Sakiko.Live {
         }
         void TouchDown(ref Style q,Input u,float seconds,bool init,bool swap){
             bool hard=u.clip.kind==Act.Hard;
-            if(swap)impact=init?.4f:M.Sat(-Math.Min(airY,before.vy)/25);
+            if(swap){
+                impact=init?.4f:M.Sat(-Math.Min(airY,before.vy)/25);
+                // Carry the actual difference in foot height over the seam.
+                // Keep the leading sole planted while the other one settles.
+                bool landing=!init&&drape.flying&&!hard&&
+                    (u.clip.name=="Land"||u.clip.name=="Land Q"||u.clip.name=="Hop Land");
+                stepDown=landing?M.Clamp((current.left.y-current.right.y)/22,-1,1):0;
+                landRoll=landing?airHip:0;
+            }
             float slow=hard?.31f:.16f;
             float press=(.70f+.30f*M.Smooth(seconds/(hard?.075f:.036f)))*(1-M.Smooth((seconds-.016f)/slow));
             float spring=Pulse((seconds-slow*.68f)/(slow*.76f));
@@ -148,6 +156,15 @@ namespace Sakiko.Live {
             q.rt=-6*weight;q.open=1-weight;
             q.wind=8*weight;q.flare=(hard?12:8)*weight;q.free=-4*weight;
             q.lift=(hard?8:4)*weight-4*spring;
+            if(stepDown!=0||landRoll!=0){
+                float contact=1-Ramp(seconds,.009f,.089f);
+                float load=stepDown*contact;
+                if(load>0){q.left.y=8*load;q.lt+=14*load;}
+                else{q.right.y=-8*load;q.rt-=12*load;}
+                q.shift.y+=Math.Abs(stepDown)*impact*3.3f*Pulse(seconds/.127f);
+                q.skew+=6.2f*landRoll*contact;
+                q.free-=3.5f*Math.Abs(load);
+            }
             if(hold>0)Guard(ref q,.14f);
             else Carry(ref q,0,0,weight*(hard?28:14));
         }

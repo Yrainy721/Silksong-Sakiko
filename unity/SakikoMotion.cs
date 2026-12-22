@@ -6,9 +6,9 @@ using Sakiko.Live;
 using Motion=Sakiko.Live.Motion;
 using InputSample=Sakiko.Live.Input;
 
-// Cosmetic only. There is no Harmony patch, action playback, input, velocity,
-// collider, event, save or HeroController write in this plugin.
-[BepInPlugin("local.sakiko.motion","Sakiko Motion","2.0.0")]
+// F8 switches the local presentation. The optional F9 practice toggle
+// requests a normal silent refill without changing the maximum silk.
+[BepInPlugin("local.sakiko.motion","Sakiko Motion","2.6.3")]
 [DefaultExecutionOrder(31585)]
 public sealed partial class SakikoMotion : BaseUnityPlugin {
     public static SakikoMotion Instance {get;private set;}
@@ -17,8 +17,19 @@ public sealed partial class SakikoMotion : BaseUnityPlugin {
     Stage stage;
     Flight flight;
     bool away,flightFailed;
-    readonly Wanderer strikes=new Wanderer();
+    readonly CrestWeapons strikes=new CrestWeapons();
     HeroController hero;
+    // The native controller sets this for both short and full stab bounces.
+    // Read it only in the attack window. Fallbacks use the two public flags
+    // and the dedicated recoil clips if a different game build omits it.
+    static readonly System.Reflection.FieldInfo stabBounce=typeof(HeroController).GetField(
+        "isDashStabBouncing",System.Reflection.BindingFlags.Instance|
+        System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Public);
+    bool StabBounce(){
+        if(stabBounce==null||stabBounce.FieldType!=typeof(bool))return false;
+        try{return (bool)stabBounce.GetValue(hero);}
+        catch(MemberAccessException){return false;}
+    }
     tk2dSprite source;
     MeshRenderer native,hidden,layer;
     readonly RingContact hoop=new RingContact();
@@ -26,11 +37,12 @@ public sealed partial class SakikoMotion : BaseUnityPlugin {
     MaterialPropertyBlock block;
     Mesh mesh;
     Texture2D sheet;
-    bool previous,shown,failed,active,noted,combat;
+    bool previous,shown,failed,active,noted;
+    Crest lastCrest;
     int main,revision=-1;
     Vector3 scale;
     Color32 tint;
-    public bool Ready {get{return active&&!failed&&sheet&&bank!=null;}}
+    public bool Ready {get{return active&&!nativeView&&!failed&&sheet&&bank!=null;}}
     public MeshRenderer LiveLayer {get{return layer;}}
     public MeshRenderer FlightLayer {get{return flight!=null?flight.Layer:null;}}
     public bool BladeInFlight {get{return away&&flight!=null&&flight.IsOut;}}
@@ -57,11 +69,15 @@ public sealed partial class SakikoMotion : BaseUnityPlugin {
                 throw new InvalidDataException("Sakiko atlas");
             bank.png=null;sheet.wrapMode=TextureWrapMode.Clamp;sheet.filterMode=FilterMode.Bilinear;
             active=true;
-            Logger.LogInfo("Sakiko rig ready / "+bank.names.Length+" joints / Knight "+bank.knight.Count+" / Wanderer "+bank.wanderer.Count+" / Cloakless "+bank.cloakless.Count+" / Tools "+bank.tools.Count+" / Heart Grab "+bank.hearts.Count+" / white rapier / "+timer.ElapsedMilliseconds+"ms");
+            Logger.LogInfo("Sakiko rig ready / "+bank.names.Length+" joints / Knight "+bank.knight.Count+" / Wanderer "+bank.wanderer.Count+" / Hunter "+bank.hunter.Count+" / Reaper "+bank.reaper.Count+" / Beast "+bank.beast.Count+" + Rage "+bank.rage.Count+" / Shaman "+bank.shaman.Count+" / Architect "+(bank.architect.Count+bank.oldDrill.Count+bank.poweredDash.Count)+" / Witch "+(bank.witch.Count+bank.oldLash.Count)+" / Seafarer "+bank.seafarer.Count+" / Cloakless "+bank.cloakless.Count+" / Tools "+bank.tools.Count+" / Heart Grab "+bank.hearts.Count+" / white rapier / "+timer.ElapsedMilliseconds+"ms");
         }catch(Exception ex){Fail(ex);}
     }
-    void OnEnable(){active=true;StartScenes();}
-    void OnDisable(){active=false;StopDesign();StopScenes();ReleaseBody();Restore();ForgetCirclet();strikes.Reset();}
+    void OnEnable(){active=true;if(!nativeView)StartScenes();}
+    void OnDisable(){active=false;practicePlayer=null;silkUntil=viewUntil=0;ReleaseAppearance();}
+    void ReleaseAppearance(){
+        Restore();ReleaseBody();ForgetCirclet();strikes.Reset();
+        StopScenes();StopDesign();
+    }
     void OnDestroy(){
         StopDesign();StopScenes();Restore();hoop.Dispose();if(flight!=null)flight.Dispose();if(layer)Destroy(layer.gameObject);if(mesh)Destroy(mesh);if(sheet)Destroy(sheet);
         if(Instance==this)Instance=null;
@@ -97,6 +113,10 @@ public sealed partial class SakikoMotion : BaseUnityPlugin {
         if(!shown&&target.forceRenderingOff)return false;
         Attach(s);
         hoop.Track(s,ref u);
+        if(s==source&&hero&&hero.cState!=null){
+            u.downKick=hero.cState.downSpikeBouncing||hero.cState.downSpikeBouncingShort;
+            if(actor.WatchingStab||Motion.RunningStroke(u.clip))u.dashKick=StabBounce();
+        }
         actor.Charging=s==source&&hero&&hero.cState!=null&&hero.cState.nailCharging;
         u.canIdle=u.clip.kind==Act.Rest&&s==source&&hero&&hero.cState!=null&&
             !hero.controlReqlinquished&&!hero.cState.isCaptured&&!hero.cState.dead&&
@@ -126,8 +146,9 @@ public sealed partial class SakikoMotion : BaseUnityPlugin {
         if(!shown){hidden=target;previous=target.forceRenderingOff;}
         shown=true;layer.enabled=true;
         target.forceRenderingOff=true;
-        if(!combat&&u.clip.route!=0){
-            combat=true;Logger.LogInfo("Wanderer active / "+u.clip.name);
+        if(u.clip.route!=0&&lastCrest!=u.clip.crest){
+            lastCrest=u.clip.crest;
+            Logger.LogInfo(lastCrest+" active / "+u.clip.name);
         }
         return true;
     }
@@ -138,8 +159,10 @@ public sealed partial class SakikoMotion : BaseUnityPlugin {
         var f=clip.frames[i];var def=s.CurrentSprite;
         if(f==null||def==null||s.spriteId!=f.spriteId||s.Collection!=f.spriteCollection)return Restore();
         Clip track=null;
-        bool dagger=strikes.Match(group)&&bank.wanderer.TryGetValue(clip.name,out track)&&track.Match(i,clip.frames.Length,def.name);
-        if(!dagger&&!BodyTrack(clip.name,i,clip.frames.Length,def.name,out track,
+        bool fury=hero&&s==source&&group!=null&&group.ActiveRoot&&
+            group.ActiveRoot.name=="Warrior"&&hero.WarriorState.IsInRageMode;
+        bool weapon=strikes.Select(group,bank,clip.name,i,clip.frames.Length,def.name,s,fury,out track);
+        if(!weapon&&!BodyTrack(clip.name,i,clip.frames.Length,def.name,out track,
                                 s.Collection?s.Collection.spriteCollectionName:null))return Restore();
         if(track.captures!=null){
             try{return ShowHeld(s,target,track,i,t,face,dt);}
@@ -148,16 +171,21 @@ public sealed partial class SakikoMotion : BaseUnityPlugin {
                 SceneWarning(e);return Restore();
             }
         }
-        Reach gear=track.route!=0?strikes.Read(track,hero&&s==source):new Reach();
+        Reach gear=track.route!=0?strikes.Read(track,i+t,hero&&s==source):new Reach();
         // ClipTimeSeconds can be one tick ahead of CurrentFrame at a
         // hold or a loop. Never select the next painted wrist prematurely.
         float frame=track.art!=null&&t>=1?i+.9999f:i+t;
-        if(s==source)frame=strikes.OnTrail(track,frame);
+        if(s==source){
+            // Binding and VFX clocks always refer to the original bank clip.
+            float trail=strikes.OnTrail(track,frame);
+            if(!track.Paired)frame=trail;
+            else gear.Stamp(trail);
+        }
         bool fromBack=false;
         float tooth=s==source?ReadCirclet(track,i+t,face,out fromBack):0;
         return Present(s,target,new InputSample{clip=track,frame=frame,dt=dt,vx=velocity.x,vy=velocity.y,
             circlet=tooth,ringFromBack=fromBack,
-            face=face,air=air,gear=gear});
+            face=face,air=air,gear=gear,equipped=strikes.Equipped});
     }
     static int ClockIndex(tk2dSpriteAnimationClip c,int k){
         int n=c.frames.Length;
@@ -180,13 +208,15 @@ public sealed partial class SakikoMotion : BaseUnityPlugin {
         return Draw(s,target,c,i,t,air,group,v,face,dt);
     }
     void StopDesign(){
-        RestoreFeathers();StopTones();DropTitle();DropHud();
+        StopDuel();StopSilk();StopStrokes();RestoreFeathers();StopTones();DropTitle();DropHud();
     }
     void LateUpdate(){
+        ReadViewKey();
+        if(nativeView)return;
         UpdatePlayer();
         if(Ready){
             UpdateScenes();
-            UpdateFeathers();UpdateTones();UpdateTitle();UpdateHud();
+            UpdateFeathers();UpdateTones();UpdateStrokes();UpdateSilk();UpdateDuel();UpdateTitle();UpdateHud();
         }
     }
     void UpdatePlayer(){

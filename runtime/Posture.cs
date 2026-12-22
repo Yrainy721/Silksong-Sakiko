@@ -70,8 +70,25 @@ namespace Sakiko.Live {
             }
             if(attacking){
                 yaw=545+89*thrust+34*rush-59*turnChest;
-                if(clip.route==3)yaw-=185*thrust;
+                if(clip.route==3||clip.route==17||clip.route==20)yaw-=185*thrust;
+                if(clip.crest==Crest.Reaper&&clip.route==3)yaw-=66*turnChest;
                 span=15.6f-2.3f*thrust+2.2f*turnChest;
+            }
+            float poised=QuickPlant;
+            if(poised>0){
+                // Keep watching the opponent across an empty frame between
+                // cuts. Shoulder foreshortening still follows the live stroke.
+                if(attacking)yaw=M.Mix(548,yaw,.32f);
+                else{
+                    yaw=M.Mix(yaw,548,poised);
+                    span=M.Mix(span,15.5f,poised);
+                }
+            }
+            if(jump.active){
+                // Look into the new direction before the skirt catches up.
+                // Shoulder depth follows the turn with the original eye masks.
+                yaw=M.Clamp(yaw+46*jump.turn+33*jump.top-32*airHip,258,718);
+                span=M.Clamp(span-1.1f*Math.Abs(airHip),12.3f,18.4f);
             }
             if(q.seat>0){
                 yaw=M.Mix(yaw,339+(q.glance<0?57:207)*q.glance,q.seat);
@@ -98,6 +115,11 @@ namespace Sakiko.Live {
             // attached and the lids / clipping polygons on their own tracks.
             float focus=.72f+.81f*M.Smooth((gazeTarget-300)/370);
             focus+=1.75f*q.glance;
+            if((IsRend(clip)||rendHold||PounceLead(clip)||PounceCut(clip))&&q.shut<.48f){
+                float tension=PounceLead(clip)?.74f:attacking?.74f+.26f*thrust:.74f*(1-Ramp(.20f-hold,.044f,.184f));
+                RendBrow(nearBrow,8,tension);RendBrow(farBrow,-8,tension);
+                focus+=.42f*tension;
+            }
             V glance=new V(axis.a,axis.b)*(focus/Scale)+new V(0,q.eye*.92f/Scale);
             LookAhead(irisNear,lightNear,glance);
             LookAhead(irisFar,lightFar,glance*.48f);
@@ -106,7 +128,7 @@ namespace Sakiko.Live {
 
             // Keep the elbow close to the side. The glove carries the sword in
             // the foreground. The other hand lifts the lace above that guard.
-            float tuck=attacking?1:0;
+            float tuck=attacking?1:poised;
             float lift=1.75f*travel+6.55f*pace+(sky?2:0)+.17f*Math.Max(0,-q.free);
             h.x+=.65f*travel+5.9f*pace-9f*tuck;
             h.y-=lift+1.2f*tuck;
@@ -123,13 +145,20 @@ namespace Sakiko.Live {
                 h=V.Mix(h,new V(16.7f,5.7f),gather);
                 e=V.Mix(e,new V(3.8f,-4.3f),gather);
                 h.y-=5.5f*turnChest;e.x+=3.2f*turnChest;
-                if(clip.route==3){h=new V(23,5);e=new V(6,-7);}
-                if(clip.route==4||clip.route==5){
+                if(clip.route==3||clip.route==17||clip.route==20){h=new V(23,5);e=new V(6,-7);}
+                if(clip.DownCut){
                     // Preserve the supplied elbow and wrist relationship
                     // instead of aiming the far arm through the back.
                     e=Point(farFore)-w+new V(1,-2*thrust);
                     h=Point(skirtHand)-w+new V(1+2*thrust,-3-4*thrust);
                     angle=(Point(trimId)-Point(skirtHand)).Bearing-6*thrust;
+                }
+                if(clip.wheel!=null){
+                    h=new V(18.5f,1.4f);e=new V(5.6f,-6.5f);angle=14;
+                }
+                if(clip.crest==Crest.Shaman&&!clip.DownCut){
+                    // A small lift opens a space for the guard to pass.
+                    h+=new V(2.2f,-3.1f)*thrust;e+=new V(1,-1.4f)*thrust;
                 }
                 angle=M.Mix(angle,18,gather);
             }else if(!moving){
@@ -143,6 +172,14 @@ namespace Sakiko.Live {
                 h=V.Mix(h,new V(31.8f,4.5f),raised);
                 e=V.Mix(e,new V(14.7f,-5.8f),raised);
                 angle=M.Mix(angle,16,raised);
+            }
+            if(jump.active){
+                // Move the wrist and its own elbow together. The seam
+                // remains pinned to this palm even on an aerial reversal.
+                float carry=attacking?.56f:1;
+                V gatherAir=new V(2.1f*airHip-1.8f*jump.turn,-1.8f*jump.rise-2.5f*jump.top+1.3f*airHip);
+                h+=gatherAir*carry;e+=gatherAir*(.58f*carry);
+                angle+=3.8f*airHip*carry;
             }
             if(Painted!=null){
                 // Keep the fingers AND the gathered hem at the belt, clear
@@ -201,6 +238,21 @@ namespace Sakiko.Live {
                 angle=M.Turn(angle,skill.angle,skill.release);
                 if(!init)ease=M.Response(dt,skill.snap?110:56);
                 if(activity==Act.Hang&&(init||before.clip.kind!=Act.Hang))ease=1;
+            }
+            if(poised>0){
+                // Keep the pinch and elbow together under the guard. Leave
+                // the free lace on its existing spring, including on release.
+                e=V.Mix(e,new V(5.4f,-4),.54f*poised);
+                h=V.Mix(h,new V(18.5f,4.8f),.54f*poised);
+                angle=M.Turn(angle,17,.48f*poised);
+            }
+            if(q.pounce>0&&(PounceLead(clip)||PounceCut(clip))){
+                // The free shoulder is travelling over the belt. Keep the
+                // grasp under it, tucked away from the jaw and near guard.
+                e=V.Mix(e,new V(11.5f,1.6f),q.pounce);
+                h=V.Mix(h,new V(6,18.8f),q.pounce);
+                angle=M.Turn(angle,26,q.pounce);
+                drop+=16*q.pounce;
             }
             restElbow=V.Mix(restElbow,e,ease);
             gathered=V.Mix(gathered,h,ease);

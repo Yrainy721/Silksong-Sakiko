@@ -18,6 +18,7 @@ namespace Sakiko.Live {
             turnAxis=I("F_Head_LR_A");nose=I("F_Nose_CT");laceEnd=I("F_R_Dress_Addb6");
             IndexLace();
             dressFront=I("F_Waist_CT_A");dressBack=I("F_Waist_CT_B");
+            nearBrow=I("F_L_Brow");farBrow=I("F_R_Brow");
             irisNear=I("F_L_Eyeball");lightNear=I("F_L_Eyelight");
             irisFar=I("F_R_Eyeball");lightFar=I("F_R_Eyelight");
             hipL=I("F_L_Leg");shinL=I("F_L_Calf");ankleL=I("F_L_Shoe");
@@ -105,6 +106,12 @@ namespace Sakiko.Live {
             V slope=V.Ray(degrees,seam.Mag*.5f);
             float offset=seam.Mag*.5f-slope.x;
             V target=new V(foot.x+(slope.y>=0?offset:-offset),Floor-foot.y-Math.Abs(slope.y));
+            // The run pose gets SoleInset at the root. During UpSlash the
+            // root must stay at the authored attack height, so only the
+            // boots inherit that ground line. Release it when braking.
+            if(steppingUpCut)target.y+=SoleInset;
+            else if(collecting&&attacking&&grounded)
+                target.y+=SoleInset*(1-M.Smooth(stoppingTime/.091f));
             if(wall){
                 // Pivot each boot around its toe as its pitch changes. Ease
                 // in from the airborne pose even if the toe starts down.
@@ -127,7 +134,15 @@ namespace Sakiko.Live {
             float offsetX=foot.x-(near?NearSole:FarSole);
             V relaxed=new V(waist.x+(near?-6.03f:7.37f)+.45f*offsetX,M.Mix(u.y,w.y,.495f));
             mid=V.Mix(mid,relaxed,open);
+            V hinged=mid;
             mid=ProjectKnee(mid,u,w,waist);
+            if(near&&current.pounce>0){
+                // A horizontal trailing shin is outside the standing skirt
+                // constraint. Preserve the two-link bend, not a forced kink
+                // below the belt. The folded front knee stays under the hem.
+                float extended=M.Smooth((waist.x-w.x-34)/28);
+                mid=V.Mix(mid,hinged,current.pounce*extended);
+            }
             if(turnSettle>0) {
                 // A facing flip changes the projection of the knee before
                 // the swing foot has passed the supporting foot. Sweep the
@@ -199,17 +214,30 @@ namespace Sakiko.Live {
             bool uncoil=cutExit!=0;
             int path=u.clip.route;
             float twistGoal=attacking?(path==6?0:6+4*thrust-3*turnChest):0;
+            if(attacking&&(u.clip.curve!=null||u.clip.wheel!=null))twistGoal=reachTwist;
             if(attacking&&u.clip.Directed)
                 twistGoal=path==3?12+15*directed.reach-17*directed.follow:6+7*directed.reach-9*directed.follow;
             if(attacking&&u.clip.Paired)
                 twistGoal=5+6*cut.drive-7*cut.turn+(path==2?4:1)*cut.returning;
             float orbit=current.ring;
+            if(relax>0)twistGoal*=1-relax;
             if(orbit>0)twistGoal=orbit*(4+9*current.ringSide);
             if(u.clip.kind==Act.Guard)twistGoal=4;
             twist=M.Mix(twist,twistGoal,init?1:M.Response(dt,attacking?(path==3?160:70):hold>0?25:36));
             shoulder=upperBody.XY(oldShoulder)+new V(twist,twist*.16f);
-            if(attacking){
-                FenceArm(u,init,dt,la,lb);
+            if(attacking||ClosingDown){
+                if(ClosingDown){
+                    // Finish the cancelled crescent with the original
+                    // reach while the body is already in its new jump.
+                    Input follow=u;
+                    follow.clip=strikeImpact.downArc;
+                    follow.gear=strikeImpact.downReach;
+                    follow.frame=strikeImpact.downFrame;
+                    low=0;
+                    DiveArm(follow,init,dt,la,lb);
+                }else if(Plunge(u.clip)||pitch!=0)DiveArm(u,init,dt,la,lb);
+                else FenceArm(u,init,dt,la,lb);
+                if(foldArm>0){RelaxArm(original);low=foldArm;}
             }else if(Interaction(u.clip.kind)||u.clip.kind==Act.Water||((Special||InRecovery)&&Stowed)){
                 // The rapier is stowed. Resolve the sleeve and glove without
                 // forcing their joint angles into the sword's guard limits.
@@ -275,6 +303,7 @@ namespace Sakiko.Live {
                 }
                 length=M.Clamp(lengthMemory,uncoil||orbit>0?24:original*.8f,original*1.29f);
             }
+            lastWristOffset=wrist-shoulder;
             apply[(int)Part.Upper]=Mat.Link(oldShoulder,oldElbow,shoulder,elbow);
             apply[(int)Part.Sleeve]=Mat.Link(oldElbow,oldHand,elbow,wrist);
             float tilt=M.Delta(natural.Bearing,blade);
@@ -286,7 +315,7 @@ namespace Sakiko.Live {
                 apply[(int)Part.Grip]=weapon;
                 apply[(int)Part.Cuff]=cuff;
             }
-            bool compressed=(attacking&&(u.clip.Paired||u.clip.Directed)||uncoil||orbit>0)&&lengthMemory<102;
+            bool compressed=(attacking&&(u.clip.Projects||u.clip.DaggerDown)||ClosingDown||uncoil||orbit>0)&&lengthMemory<102;
             if(compressed){
                 // Compress the basket along the steel, about the point inside
                 // the glove. Never reflect the hand or scale its wrist seam.
@@ -298,12 +327,16 @@ namespace Sakiko.Live {
             apply[(int)Part.Weapon]=weapon;
             guard=weapon.XY(Neutral.XY(source[sword].XY(data.guardEnd)));
             V end=weapon.XY(t0);
-            if(!attacking){
+            if(!attacking&&!ClosingDown){
                 V axis=V.Ray(blade,1);
                 float projection=length-(compressed?(end-wrist).Mag:original);
                 if(grounded&&!Interaction(u.clip.kind)&&axis.y>0)
                     projection=Math.Min(projection,(Floor-5-end.y)/axis.y);
                 actualGoal=end+axis*projection;
+            }
+            if(foldArm>0){
+                actualGoal=V.Mix(actualGoal,end,foldArm);
+                if(grounded)actualGoal.y=Math.Min(Floor-4,actualGoal.y);
             }
             deltaBlade=actualGoal-end;
             linked=(apply[(int)Part.Grip].XY(oldHand)-wrist).Mag;
@@ -313,8 +346,11 @@ namespace Sakiko.Live {
             V w=Point(waistId),center;
             Mat pelvis,body;
             Trunk(w,out pelvis,out body,out center);
+            Mat baseBody=body;
+            FollowGroundCut(u,dt,init);
+            if(stroke.chest!=0)body=body.Then(Mat.Rotate(center,stroke.chest));
             V neck=Point(headId);
-            Mat face=Mat.Map(neck,body.XY(neck),q.lean+q.look,1);
+            Mat face=Mat.Map(neck,body.XY(neck),q.lean+q.look+stroke.Chin,1);
             apply[(int)Part.Root]=pelvis;
             apply[(int)Part.Chest]=body;
             apply[(int)Part.Face]=face;
@@ -322,11 +358,14 @@ namespace Sakiko.Live {
             Leg(true,q.left,q.lt,pelvis,wall);Leg(false,q.right,q.rt,pelvis,wall);
             DressContact(center,dt,init);
             if(Painted!=null)PlaceGuard(body);
-            else DriveHand(u,init,dt,body);
+            else{
+                DriveHand(u,init,dt,baseBody);
+                if(stroke.chest!=0||stroke.shoulder!=0)FollowCutShoulder(baseBody,body);
+            }
             LiftLace(body,center,u,dt,init);
             V collar=body.XY(w+new V(0,-20));
             head=face.XY(neck+new V(0,-24));
-            Mat roll=Mat.Rotate(new V(0,0),spin);
+            Mat roll=Mat.Rotate(new V(0,0),spin+pitch);
             for(int i=0;i<source.Length;i++){
                 Node node=nodes[i];float l=node.level;
                 Mat a=apply[(int)node.part];
@@ -349,15 +388,15 @@ namespace Sakiko.Live {
                 }
                 followMap[i]=a;
                 Mat solved=source[i].Then(Neutral).Then(a);
-                pose[i]=spin==0?solved:solved.Then(roll);
+                pose[i]=Pitched?solved.Then(roll):solved;
             }
             if(Painted!=null){
                 Mat fixedSword=Painted.weapon;
                 fixedSword.x+=shoulder.x;fixedSword.y+=shoulder.y;
                 pose[sword]=fixedSword;
             }
-            MatchLocks(u,center,dt,init);
-            if(spin!=0){
+            MatchLocks(u,roll.XY(center),dt,init);
+            if(Pitched){
                 deltaBlade=roll.XY(deltaBlade)-roll.Pos;actualGoal=roll.XY(actualGoal);
                 wrist=roll.XY(wrist);guard=roll.XY(guard);head=roll.XY(head);
             }
@@ -383,7 +422,7 @@ namespace Sakiko.Live {
             }
             for(int j=0;j<stack.Length;j++)stack[j].Skin(pose,deltaBlade);
             OverKnees(center,roll);
-            SettlePanels(u,center,dt,init);
+            SettlePanels(u,roll.XY(center),dt,init);
             if(HeadTurn>0){
                 // Backward dialogue turns only the head around the neck.
                 // Mirror both eye masks with their pupils and keep the

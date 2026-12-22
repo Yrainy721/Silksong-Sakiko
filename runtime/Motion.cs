@@ -2,10 +2,14 @@ using System;
 namespace Sakiko.Live {
     internal struct Input {
         public Clip clip;
+        public Crest equipped {get;set;}
         public float frame,dt,vx,vy,face;
+        public float BladeFrame {get{return clip.Paired&&gear.timed?gear.time:frame;}}
         public float circlet {get;set;}
         public bool air,ringBound,ringFromBack;
         public bool canIdle {get;set;}
+        public bool dashKick {get;set;}
+        public bool downKick {get;set;}
         public V rim;
         public float rimSlope;
         public Reach gear;
@@ -14,6 +18,8 @@ namespace Sakiko.Live {
         public V shift,grip,left,right;
         public float lean,look,angle,lt,rt,wind,lift,flare,skew,eye,free,open;
         public float carry,armTop,armLow;
+        // Extension of the Beast running leap in the body plane.
+        public float pounce;
         public float ring,coil,fan,ringSide;
         public float seat,glance,shut,page,song,mend,gesture,tone,twirl;
         public float glide,brace,bank;
@@ -27,6 +33,8 @@ namespace Sakiko.Live {
             flare=M.Mix(flare,a.flare,core);skew=M.Mix(skew,a.skew,core);
             eye=M.Mix(eye,a.eye,core);free=M.Mix(free,a.free,core);
             open=M.Mix(open,a.open,core);
+            pounce=M.Mix(pounce,a.pounce,core);
+            if(a.pounce==0&&pounce<.001f)pounce=0;
             seat=M.Mix(seat,a.seat,core);
             if(a.seat==0&&seat<.0001f)seat=0;
             if(a.seat==1&&seat>.9999f)seat=1;
@@ -95,7 +103,15 @@ namespace Sakiko.Live {
         public void Reset(){
             EndRest();Charging=false;Painted=null;started=false;Stowed=false;clock=step=airY=hold=spin=phaseLift=flow=pastLean=linked=0;
             current=new Style();before=new Input();collecting=false;stoppingTime=0;lastPath=0;diveSide=diveExit=0;
+            plantedCrest=Crest.None;plantedWeight=0;steppingUpCut=false;
+            stroke=new UpperStroke();
             Binding=false;WallShift=wallOrigin=0;wallExit=1;
+            cutExit=0;leavingCrest=coverSteel=false;edge=new Stroke();
+            jump=new JumpArc();flightAge=reverseAge=1;airHip=0;
+            wheelBias=wheelStart=airRelease=clothBeat=clothLoad=0;
+            lastHold=new AirHold();fabric=new CrestFabric();
+            strikeImpact=new Impact();pitch=heading=lagAngle=relax=foldArm=drillEntry=0;
+            clothHeading=new Spring();clothMotion=linkPair=directReturn=followPose=rendHold=false;pairGap=1;carryOver=0;lastWristOffset=new V();
             BackVisible=HandsBusy=false;HeadTurn=Mouth=0;TurnWidth=1;activity=Act.Rest;
             wings=new WingRig();water=new WaterState();down=new DownPose();
             skill=new SkillPose();rushReturn=webWall=false;
@@ -111,18 +127,22 @@ namespace Sakiko.Live {
         }
         public bool Step(Input u){
             if(u.clip==null||!(u.frame>=0&&u.frame<=u.clip.Count)||!(u.dt>=0))return false;
+            if(WoundedOnFloor(u.clip))u.air=false;
             float dt=Math.Min(.09f,u.dt);
             bool init=!started,swap=init||u.clip!=before.clip,turn=!init&&u.face*before.face<0;
             Act a=u.clip.kind;
             bool hit=a==Act.Attack,wasStrike=started&&before.clip.kind==Act.Attack;
-            if(!init&&dt==0&&!swap&&!turn&&u.frame==before.frame&&u.air==before.air&&u.canIdle==before.canIdle&&u.circlet==before.circlet&&u.ringFromBack==before.ringFromBack&&
+            if(!init&&dt==0&&!swap&&!turn&&u.frame==before.frame&&u.air==before.air&&
+                u.dashKick==before.dashKick&&u.downKick==before.downKick&&u.equipped==before.equipped&&u.canIdle==before.canIdle&&u.circlet==before.circlet&&u.ringFromBack==before.ringFromBack&&
                 u.ringBound==before.ringBound&&u.rim.x==before.rim.x&&
                 u.rim.y==before.rim.y&&u.rimSlope==before.rimSlope&&
+                u.gear.timed==before.gear.timed&&u.gear.time==before.gear.time&&
                 u.gear.axes.x==before.gear.axes.x&&u.gear.axes.y==before.gear.axes.y&&
                 u.gear.shift.x==before.gear.shift.x&&u.gear.shift.y==before.gear.shift.y)return true;
             float vx=u.vx*u.face,abs=Math.Abs(vx);
             Painted=u.clip.art==null?null:u.clip.art[Math.Min(u.clip.Count-1,(int)u.frame)];
             BeginAction(u);
+            clothBeat=clothLoad=airRelease=0;
             skill=new SkillPose();
             if(swap)rushReturn=a==Act.LineEnd&&!init&&before.clip.kind==Act.SilkRush;
             if(swap)webWall=u.clip.name=="WebShot Antic W"||
@@ -134,6 +154,21 @@ namespace Sakiko.Live {
             if(interact&&a!=Act.ThrowHigh)leap=a==Act.Craft&&u.clip.name=="Quick Craft Air";
             if(a==Act.WallJump&&u.clip.name=="Walljump Antic")leap=false;
             if(Special)leap=SkillAir(u);
+            if(u.clip.Extended&&(u.clip.DownCut||u.clip.route==6||
+                a==Act.LungePrep&&u.clip.name.IndexOf("Down",StringComparison.Ordinal)>=0))leap=true;
+            if(u.clip.NewStyle){
+                if(u.clip.InWheel||u.clip.name=="Dash Attack Leap"||u.clip.name=="BindCharge Air")leap=true;
+                if(u.clip.name=="BindCharge Ground Land"||u.clip.name=="BindCharge Ground"||
+                   u.clip.name.EndsWith(" Grounded",StringComparison.Ordinal))leap=false;
+            }
+            if(u.clip.Expansion){
+                string action=u.clip.name;
+                if(action=="Dash Attack Leap"||action=="DownSpike Charge"||action=="Downspike Followup"||
+                   action.EndsWith(" Air Alt",StringComparison.Ordinal))leap=true;
+                if(action.EndsWith(" Ground Alt",StringComparison.Ordinal))leap=false;
+            }
+            if(Plunge(u.clip)||WindDive(u.clip)||DrillPrep(u.clip))leap=true;
+            ReadImpact(u,dt,ref leap);
             // Contact with a vertical wall must not plant a boot on the
             // imaginary floor or shorten the white blade in midair.
             grounded=!wet&&a!=Act.Collapse&&!leap&&a!=Act.Wall&&a!=Act.WallRun&&a!=Act.WallJump&&a!=Act.ThrowWall;
@@ -144,18 +179,24 @@ namespace Sakiko.Live {
             bool moving=Moving(a)||readWalk;
             bool turningStride=a==Act.Turn&&!leap&&abs>1.2f;
             bool groundStep=moving||turningStride;
+            // Carry heel phase across Run -> UpSlash -> UpSlash -> Run.
+            // Use signed velocity so a turn or retreat keeps its support foot.
+            bool wasSteppingUp=steppingUpCut&&!init;
+            bool groundUpper=grounded&&UpperStride(u.clip);
+            steppingUpCut=groundUpper&&abs>(wasSteppingUp?.2f:.55f);
+            bool footStep=groundStep||steppingUpCut;
             if(turn&&!leap&&!wet&&!ending){
                 FlipFeet(ref current);
                 if(collecting)FlipFeet(ref lastStride);
             }
-            bool previousStep=!init&&(Moving(before.clip.kind)||ReadingStep(before)||
+            bool previousStep=!init&&(wasSteppingUp||Moving(before.clip.kind)||ReadingStep(before)||
                 (before.clip.kind==Act.Turn&&!before.air&&Math.Abs(before.vx)>1.2f));
-            bool entering=groundStep&&!previousStep;
-            mirrorKnees=grounded&&turn&&previousStep&&(groundStep||a==Act.Turn||a==Act.Brake);
+            bool entering=footStep&&!previousStep;
+            mirrorKnees=grounded&&turn&&previousStep&&(footStep||a==Act.Turn||a==Act.Brake);
             turnSettle=mirrorKnees?.086f:!grounded||hit||init?0:entering?.066f:Math.Max(0,turnSettle-dt);
             turnDelta=dt;
-            if(groundStep){
-                Act style=readWalk?Act.Walk:turningStride?(abs>11.8f?Act.Sprint:abs<5.5f?Act.Walk:Act.Run):a;
+            if(footStep){
+                Act style=readWalk?Act.Walk:(turningStride||steppingUpCut)?(abs>11.8f?Act.Sprint:abs<5.5f?Act.Walk:Act.Run):a;
                 Stride(style,abs,dt,entering,turn,vx);
             }else if(a==Act.WallRun){
                 step=M.Wrap(step+dt*M.Clamp(Math.Abs(u.vy)/3.65f,1.5f,3.95f));
@@ -166,7 +207,7 @@ namespace Sakiko.Live {
             bool rebound=a==Act.Bounce&&(sidestep||u.clip.name.StartsWith("DownSpikeBounce",StringComparison.Ordinal));
             bool lower=a==Act.Recovery&&(u.clip.name=="Downspike Recovery"||u.clip.name=="Downspike Recovery Land");
             if((rebound||lower)&&swap){
-                diveExit=init?69:M.Clamp(blade,9,142);
+                diveExit=init?69:M.Clamp(M.Delta(0,blade+pitch),9,142);
                 if(diveSide==0)diveSide=u.clip.name=="DownSpikeBounce 2"?-1:1;
             }else if(!rebound&&!lower)diveSide=0;
             if(hit)hold=.20f;
@@ -178,6 +219,21 @@ namespace Sakiko.Live {
             if(Special||ending||wet||interact||RidingWind(u)||a==Act.Double||a==Act.Bounce||a==Act.Cast||a==Act.LineEnd||a==Act.Seat||a==Act.Music||
                a==Act.Glide||a==Act.Wall||a==Act.WallRun||a==Act.WallJump||FlightDash(u.clip.name)||
                a==Act.Bind||a==Act.Stagger||u.clip.name=="Hurt To Idle")hold=0;
+            if(wasStrike&&!hit&&Basic(before.clip)&&before.clip.take==CutVersion.Full231){
+                hold=0;lastPath=0;
+            }
+            // The arm may already be returning while PlantCuts keeps
+            // the support feet in place across a short idle interval.
+            if(hit){
+                followPose=u.clip.MoonCut||PounceCut(u.clip);
+                directReturn=(Basic(u.clip)&&!u.clip.Earlier)||followPose;
+                rendHold=IsRend(u.clip)&&!leap;
+            }else{
+                if(hold<=0||lastPath==0)directReturn=followPose=false;
+                if(hold<=0||lastPath==0||a!=Act.Rest||leap||turn||
+                   u.equipped!=Crest.Beast&&u.equipped!=Crest.Rage)rendHold=false;
+            }
+            ReadJump(u,leap,rebound,dt,init,turn);
             float v=M.Clamp(airY/18f,-1,1);
             float stride=M.Wave(step);
             Style q=new Style{grip=new V(12f,30f),angle=32,left=new V(-3.6f,0),right=new V(2,0)};
@@ -309,7 +365,8 @@ namespace Sakiko.Live {
                 Parry(ref q,u,leap);
                 break;
              case Act.Bind:
-                MendSilk(ref q,u,leap);
+                if(u.clip.NewStyle||u.clip.Expansion)Channel(ref q,u,leap,init,swap);
+                else MendSilk(ref q,u,leap);
                 break;
              case Act.Charge:case Act.LungePrep:
                 if(!leap){q.left.x-=20;q.right.x+=16;q.shift.y=7;}
@@ -324,9 +381,9 @@ namespace Sakiko.Live {
             }
 
             if(quietTime>0||u.canIdle)RestPhrase(ref q,u,turn,abs,dt);
-            if(!hit&&leap&&a==Act.Air&&hold>0){q.grip.x+=4;q.grip.y-=6;}
+            if(!jump.free&&!hit&&leap&&a==Act.Air&&hold>0){q.grip.x+=4;q.grip.y-=6;}
             // The folded airborne elbow opens again as the feet descend.
-            if(hold<=0||lastPath!=0){
+            if(!jump.free&&(hold<=0||lastPath!=0)){
                 if(a==Act.Air||leap&&a==Act.Turn){
                     float rush=M.Sat(abs/15);
                     q.carry=1;
@@ -339,9 +396,18 @@ namespace Sakiko.Live {
             }
             if(RidingWind(u))WindPose(ref q,u,v,vx);
             // Keep the blade in guard briefly during an attack chain.
+            if(jump.free)ShapeJump(ref q,u);
             if(lower){lastPath=0;hold=0;}
+            else if(rendHold&&!hit)RendRelease(ref q,.20f-hold);
             else if(hold>0&&!hit&&lastPath!=0)FinishStroke(ref q,a,leap,groundStep);
-            else if(hold>0)q.carry=0;
+            else if(hold>0&&!jump.free)q.carry=0;
+            if(!hit&&u.clip.Extended&&a!=Act.Bind)CrestLink(ref q,u,leap);
+            if(jump.active&&!jump.free)ShapeJump(ref q,u);
+            float previousFold=foldArm;
+            BladeFlow(ref q,u,leap,dt,init);
+            PlantCuts(ref q,u,turn);
+            LookUpCut(ref q,u);
+            if(steppingUpCut)GroundFeet(ref q,step,abs);
             if(!leap&&groundStep&&hold>0&&lastPath==0){
                 q.angle=32f-3*walkGain-9.5f*(1-walkGain-runGain)-14*runGain;
                 q.grip=new V(12f,28f);
@@ -376,8 +442,17 @@ namespace Sakiko.Live {
                 core=M.Response(dt,skill.snap?89:44);
                 feet=M.Response(dt,skill.snap?83:47);
             }
-            if(!init&&hit&&(u.clip.route==4||u.clip.route==5)){
+            if(!init&&u.clip.Extended&&!hit){
+                hand=M.Response(dt,a==Act.LungePrep?74:43);
+                core=M.Response(dt,a==Act.LungePrep?57:40);
+            }
+            if(!init&&hit&&u.clip.DownCut){
                 core=M.Response(dt,79);feet=M.Response(dt,72);
+            }
+            if(!init&&jump.free){
+                hand=M.Response(dt,hold>0?36:31);
+                feet=M.Response(dt,wasStrike?29:38);
+                core=M.Response(dt,wasStrike?27:34);
             }
             if(q.ring>0&&!init){
                 core=M.Response(dt,91);feet=M.Response(dt,74);hand=M.Response(dt,125);
@@ -386,14 +461,14 @@ namespace Sakiko.Live {
                 core=M.Response(dt,water.struck?50:28);
                 feet=M.Response(dt,28);hand=M.Response(dt,37);
             }
-            bool softStop=grounded&&(a==Act.Brake||a==Act.Rest||a==Act.Turn||a==Act.Chart)&&!groundStep;
+            bool softStop=grounded&&(a==Act.Brake||a==Act.Rest||a==Act.Turn||a==Act.Chart||groundUpper)&&!footStep;
             bool settling=softStop&&(collecting||previousStep);
             if(!softStop)collecting=false;
-            if(groundStep){
+            if(footStep){
                 if(!init)MatchFootSpeed(ref q,abs,dt);
                 feet=1;
             }else if(settling){
-                CollectFeet(ref q,dt,previousStep);
+                CollectFeet(ref q,dt,previousStep,groundUpper);
                 feet=1;
             }
             if(turn&&!leap&&!wet&&!ending){feet=Math.Max(feet,.74f);core=Math.Max(core,.62f);}
@@ -402,11 +477,18 @@ namespace Sakiko.Live {
                 if(swap&&a!=before.clip.kind)core=hand=feet=1;
             }
             if(hit&&swap&&!init){
-                core=M.Response(dt,wasStrike?44:40);feet=M.Response(dt,wasStrike?50:40);
+                core=M.Response(dt,wasStrike?44:40);
+                if(!steppingUpCut&&!settling)feet=M.Response(dt,wasStrike?50:40);
+            }
+            if(!init&&strikeImpact.playing){
+                core=M.Response(dt,50);hand=M.Response(dt,60);feet=M.Response(dt,48);
             }
             if(init||hit||!(groundStep||a==Act.Rest||a==Act.Brake||a==Act.Turn||a==Act.Air||
                     a==Act.Double||a==Act.Land||a==Act.Recovery||a==Act.Dash))cutExit=0;
-            else if(wasStrike)cutExit=before.clip.Paired||before.clip.Directed?before.clip.route:0;
+            else if(wasStrike)cutExit=before.clip.Projects?before.clip.route:0;
+            if(wasStrike&&!hit&&(Basic(before.clip)||IsRend(before.clip)||before.clip.MoonCut||PounceCut(before.clip))&&previousFold>.68f)cutExit=0;
+            if(cutExit==0)leavingCrest=false;
+            else if(wasStrike)leavingCrest=before.clip.Extended;
             if(cutExit!=0&&q.carry>0){
                 // Recover the extension of a cut before folding into the
                 // jump. Legs, lift and both wings still start on this tick.
@@ -420,7 +502,14 @@ namespace Sakiko.Live {
             }
             if(wasStrike&&!hit){
                 current.angle=blade;
-                current.grip=wrist-shoulder;
+                // This is the previous local solution, before the final
+                // tilt of the character. It also covers the wheel.
+                current.grip=lastWristOffset;
+                if((Basic(before.clip)&&!before.clip.Classic)||(IsRend(before.clip)||before.clip.MoonCut||PounceCut(before.clip))&&previousFold>0){
+                    current.carry=previousFold;
+                    current.armTop=q.armTop+M.Delta(q.armTop,upperBend);
+                    current.armLow=q.armLow+M.Delta(q.armLow,foreBend);
+                }
             }
             float lastAngle=current.angle;
             if(Special&&skill.stow&&current.carry>0){
@@ -431,6 +520,16 @@ namespace Sakiko.Live {
             if(!init&&before.clip.kind>=Act.SilkRush&&(!Special||!skill.stow)){
                 current.armTop=q.armTop+M.Delta(q.armTop,current.armTop);
                 current.armLow=q.armLow+M.Delta(q.armLow,current.armLow);
+            }
+            // Keep the trailing foot in phase with the pelvis as it uncoils.
+            // An interrupted launch can plant early on an actual landing.
+            if(!init&&(PounceLead(u.clip)||PounceCut(u.clip))){
+                if(leap)feet=core;
+                else if(current.pounce>.1f)feet=M.Response(dt,83);
+            }
+            if(!init&&plantedWeight>0&&!turn){
+                feet=M.Response(dt,plantedCrest==Crest.Reaper?29:33);
+                if(QuickPlant>0)core=M.Response(dt,plantedCrest==Crest.Wanderer?27:31);
             }
             if(a==Act.Hang&&swap&&!init&&before.clip.kind!=Act.Hang)hand=1;
             if(a==Act.Guard&&!init)hand=M.Response(dt,86);
@@ -480,12 +579,14 @@ namespace Sakiko.Live {
                 // A wall hit can finish behind the torso. Pass low on the
                 // return to guard so the blade does not cross the horns.
                 float arc=q.angle-lastAngle;
-                if(Math.Abs(arc)>270)arc=M.Delta(lastAngle,q.angle);
+                if(leavingCrest||jump.active||Math.Abs(arc)>270)arc=M.Delta(lastAngle,q.angle);
                 // The cross-body orbit passes close to the camera axis.
                 // Allow a fast angular change only on that projected stroke.
                 float rate=q.ring>0?(u.circlet>.78f?1540:4800):a==Act.Guard?2520:Special&&skill.snap?1980:leap?1020:795;
                 current.angle=lastAngle+M.Clamp(arc*hand,-rate*dt,rate*dt);
-                if(Math.Abs(current.angle)>320)current.angle=M.Delta(0,current.angle);
+                // Returning through the rear quadrant can take the angle past
+                // +/-180. ReleaseCut expects the signed, short representation.
+                if(leavingCrest||jump.active||Math.Abs(current.angle)>320)current.angle=M.Delta(0,current.angle);
             }
             if(grounded&&!groundStep&&!settling&&!hit&&a!=Act.Dash&&a!=Act.Wall&&a!=Act.Roll){
                 if(current.right.y<current.left.y)current.right.y=0;else current.left.y=0;
@@ -495,8 +596,10 @@ namespace Sakiko.Live {
             Holster(u);
             AirMaterials(u,dt,init,turn,vx);
             WaterMaterials(u,dt,init,turn);
-            Secondary(u,dt,init,turn,leap,v,vx,groundStep);
-            if(ending){
+            Secondary(u,dt,init,turn,leap,v,vx,footStep);
+            if(u.clip.InWheel){
+                WheelPhase(u,init,swap);
+            }else if(ending){
                 spin=down.roll;
             }else if(Special){
                 spin=skill.roll;
@@ -509,12 +612,16 @@ namespace Sakiko.Live {
             }else if(Math.Abs(spin)>0.001f){
                 spin=M.Turn(spin,0,M.Response(dt,hit?58:26));if(Math.Abs(M.Delta(spin,0))<.1f)spin=0;
             }
-            if(hit||Painted!=null||sidestep)spin=0;
+            if((hit&&u.clip.wheel==null)||Painted!=null||sidestep||pitch!=0)spin=0;
             ReadBreath();
-            Balance(groundStep&&!leap,turn,dt,init);
+            // Let the hips finish the previous stroke after the shoulder
+            // starts the next one. Airborne turns never restart a jump.
+            airHip=M.Mix(airHip,jump.twist,init?1:M.Response(dt,jump.active?24:36));
+            if(Math.Abs(airHip)<.001f&&jump.twist==0)airHip=0;
+            Balance(footStep&&!leap,turn,dt,init);
             Posture(u.clip,groundStep,abs,leap,dt,init);
             Solve(u,init,dt);
-            FloorContact();
+            FloorContact(u.clip);
             if(skill.hang>0)SeatOnRing(u);
             if(quietTime>=QuietWait)PlaceBeat();
             if(BackVisible)data.rear.Sample(clock,depthStep,depthWalk,depthTurn,doorLag.x);

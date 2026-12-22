@@ -39,6 +39,53 @@ namespace Sakiko.Live {
             float pulse=.72f*M.Wave(clock*1.5f)+.28f*M.Wave(clock*2.25f-.12f);
             edgeRipple=ripple.Follow(rimAir*pulse,3.65f,.74f,dt,init);
         }
+        // Additional drag for a free jump or a sword stroke. The lining
+        // catches the change in velocity before the scallops and long hair.
+        // These are signed local angles and a vertical load, not offsets to
+        // the player, to the pinned waist or to either hand.
+        struct JumpDrape {
+            public Swing hair,border,pressure,outer;
+            public float landing,fall,weight;
+            public bool flying;
+        }
+        JumpDrape drape;
+        void JumpMaterials(Input u,float dt,bool init,bool turn){
+            if(init)drape=new JumpDrape();
+            if(!jump.active&&!drape.flying&&drape.weight==0)return;
+            if(turn){
+                drape.hair.Reflect(0,1.2f);
+                drape.border.Reflect(0,1.2f);
+            }
+            if(jump.active){
+                drape.fall=jump.fall;
+                drape.landing=0;
+                drape.weight=1;
+            }else{
+                // The feet arrest the descent first. One damped drop in
+                // the free ends survives a landing straight into a run.
+                if(drape.flying&&grounded&&!Special&&!InRecovery&&activity!=Act.Water)
+                    drape.landing=drape.fall;
+                drape.landing*=1-M.Response(dt,19);
+                drape.weight=Math.Max(0,drape.weight-dt*(grounded?3.7f:6.7f));
+                if(drape.weight==0){drape=new JumpDrape();return;}
+            }
+            drape.flying=jump.active;
+            float wind=0,rise=-.86f*drape.landing;
+            if(jump.active){
+                float turnIn=M.Clamp(jump.twist-airHip,-1.25f,1.25f);
+                float sideways=M.Clamp(u.vx*u.face/15,-1,1);
+                wind=.52f*turnIn+.44f*jump.twist+.21f*sideways;
+                rise=.79f*jump.fall-.32f*jump.rise-.21f*jump.launch+
+                     .12f*jump.speed+.18f*Math.Abs(turnIn);
+            }
+            float pressure=drape.pressure.Follow(rise,5.5f,.82f,dt,init);
+            drape.outer.Follow(.67f*pressure+.33f*rise,3.96f,.74f,dt,init);
+            drape.border.Follow(wind,4.87f,.73f,dt,init);
+            drape.hair.Follow(.24f*drape.border.x+.76f*wind,3.59f,.78f,dt,init);
+        }
+        float BorderSwing {get{return drape.border.x*drape.weight;}}
+        float EndSwing {get{return drape.hair.x*drape.weight;}}
+        float OuterLift {get{return drape.outer.x*drape.weight;}}
         Mat[] followMap;
         int[] hanging;
         int rootA,rootB;
@@ -69,7 +116,7 @@ namespace Sakiko.Live {
             // change the world position of the ends even after momentum has
             // been reflected. Aim both chains at their previous world bearing
             // around the two pinned roots, easing out as the new step takes over.
-            if(init||spin!=0){
+            if(init||Pitched){
                 arcTime=1;arcCorrection=0;
             }else if(before.face*u.face<0){
                 V pivot=(pose[rootA].Pos+pose[rootB].Pos)*.5f;
@@ -129,8 +176,11 @@ namespace Sakiko.Live {
                 // resistance and the air wake as two full-strength impulses.
                 drive*=.46f;lift*=.57f;
             }
-            phaseLift=floatHair.Follow(lift,4.05f,.68f,dt,init);
-            clothRise=floatSkirt.Follow(lift*.78f+dy*.52f,5.05f,.68f,dt,init);
+            JumpMaterials(u,dt,init,turn);
+            GestureMaterials(u,dt,init,turn);
+            float pressure=drape.pressure.x*drape.weight;
+            phaseLift=floatHair.Follow(lift+2.1f*pressure,4.05f,.68f,dt,init);
+            clothRise=floatSkirt.Follow(lift*.78f+dy*.52f+3.2f*pressure,5.05f,.68f,dt,init);
             rootFlow=tress.Follow(drive*.84f,4.9f,.74f,dt,init);
             flow=ends.Follow(.80f*rootFlow+.20f*drive,4.5f,.64f,dt,init);
             curlFlow=locks.Follow(drive*.87f,4.18f,.70f,dt,init);
@@ -157,6 +207,9 @@ namespace Sakiko.Live {
                     float wake=M.Wave(clock*1.25f-.34f*l+.12f*side);
                     tilt+=l*(hairAir*(4.4f*wake-10.5f*side)+6.3f*bankDrift);
                     if(water.ends!=0||water.wake!=0)tilt+=WaterLock(l,side,false);
+                    tilt+=l*l*(8.5f*EndSwing-3.1f*side*OuterLift);
+                    // Angular lag builds towards the last two joints.
+                    tilt+=l*l*(9.1f*HairWake-3.3f*side*PanelLoad-7.8f*WheelLoad);
                     tilt=M.Clamp(tilt,-59,57);
                     break;
                 case Part.Curl:
@@ -164,6 +217,8 @@ namespace Sakiko.Live {
                          -side*phaseLift*(.32f+.82f*l)+l*2.7f*wave;
                     tilt+=l*(hairAir*(4*M.Wave(clock*1.5f-.42f*l+.18f*side)-7.4f*side)+3.6f*bankDrift);
                     if(water.ends!=0||water.wake!=0)tilt+=WaterLock(l,side,true);
+                    tilt+=l*l*(5.4f*EndSwing-2.2f*side*OuterLift);
+                    tilt+=l*l*(5.6f*HairWake-1.9f*side*PanelLoad-4.6f*WheelLoad);
                     tilt=M.Clamp(tilt,-53,54);
                     // The uppermost knot also weights the crown of the head.
                     if(nodes[data.parent[i]].part!=Part.Curl)tilt=0;
@@ -178,6 +233,12 @@ namespace Sakiko.Live {
                     tilt=M.Clamp(l*(ear*.46f+.6f*wave),-7,7);
                     break;
             }
+            if(node.part==Part.Hair||node.part==Part.Curl&&nodes[data.parent[i]].part==Part.Curl){
+                float swing=node.part==Part.Hair?.52f:.37f;
+                // Only the free tips trail a ground cut. Holding a pose
+                // lets the difference decay to zero without another impulse.
+                tilt=M.Clamp(tilt+(lagAngle+stroke.HairLag)*swing*l*l,-61,60);
+            }
             return HingeAt(i,face,tilt);
         }
         Mat SkirtBone(int i,Node node,Mat pelvis,V waist){
@@ -189,6 +250,8 @@ namespace Sakiko.Live {
                 float bend=theta*(.53f+.86f*l)+2.1f*l*M.Wave(clock*.5f-.36f*l);
                 bend+=l*(8*rimAir+4.1f*edgeRipple+3*bankDrift);
                 bend+=l*(10*water.lace+5*water.wake+2*water.swell);
+                bend+=l*l*(4.3f*OuterLift+3.2f*BorderSwing);
+                bend+=l*l*(4.6f*PanelLoad+3.8f*Flutter+5*WheelLoad);
                 return HingeAt(i,pelvis,M.Clamp(bend,-8f,34f+8*rimAir));
             }
             if(node.part==Part.Cloth){
@@ -210,11 +273,19 @@ namespace Sakiko.Live {
             float a=7.7f*current.open+l*(response*.84f+current.skew*.36f-s*current.flare*.47f);
             a+=l*(-8.7f*s*pressure+2.3f*bankDrift)-s*billow;
             a+=l*(7.5f*water.side-s*water.belt*(6.6f-3.1f*M.Sat(Math.Abs(water.wake))));
+            // Let the wider side go first. At the belt l is zero.
+            float air=OuterLift,swing=BorderSwing;
+            a+=depth*(5.1f*swing-3.2f*s*air);
+            a+=depth*(5.9f*Flutter-3.6f*s*PanelLoad-4.6f*WheelLoad+.26f*lagAngle);
             Mat result=pelvis.Then(Mat.Rotate(waist,a));
             result.y-=depth*(.73f*clothRise+Math.Abs(s)*current.flare*.33f);
             result.x+=depth*(s*current.flare*.48f-response*.41f);
             result.x+=depth*(s*10.8f*pressure-4.3f*bankDrift)+s*billow*.5f;
             result.y-=depth*(5.1f*puff+2.1f*s*bankDrift)+billow;
+            result.x+=depth*(3.2f*s*air-2.6f*swing);
+            result.y-=depth*(2.1f*air+1.35f*s*swing);
+            result.x+=depth*(s*(3.8f*PanelLoad+4.1f*WheelLoad)-3.3f*Flutter);
+            result.y-=depth*(2.7f*PanelLoad+1.1f*s*Flutter);
             if(water.lace!=0||water.wake!=0)FloatPanel(ref result,depth,s);
             return result;
         }

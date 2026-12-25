@@ -17,7 +17,7 @@ namespace Sakiko.Live {
         // Sole space, +X toward the toe. Gait phase runs heel strike to heel
         // strike on the near foot. Opposite feet follow the same contact law.
         float stridePixels,stance,walkGain,runGain;
-        bool collecting,plantLeft,steppingUpCut;
+        bool collecting,plantLeft,steppingCut;
         float stoppingTime;
         Style lastStride;
         static void ShoePath(float p,float length,float contact,float height,float pitch,
@@ -85,7 +85,7 @@ namespace Sakiko.Live {
             float r=dt*(822-388*walkGain+346*runGain);
             q.lt=RollLimit(current.lt,q.lt,r);q.rt=RollLimit(current.rt,q.rt,r);
         }
-        void CollectFeet(ref Style q,float dt,bool start,bool upper){
+        void CollectFeet(ref Style q,float dt,bool start,bool stanceTarget){
             if(start){
                 lastStride=current;stoppingTime=0;collecting=true;
                 plantLeft=current.left.y<current.right.y ||
@@ -96,12 +96,12 @@ namespace Sakiko.Live {
             float free=M.Smooth(stoppingTime/.091f);
             float pivot=M.Smooth((stoppingTime-.091f)/.094f);
             float l=plantLeft?pivot:free,r=plantLeft?free:pivot;
-            // If the player brakes under an active upper cut, settle into
-            // that cut's authored stance instead of passing through Idle.
-            q.left=V.Mix(lastStride.left,upper?q.left:new V(NearSole,0),l);
-            q.right=V.Mix(lastStride.right,upper?q.right:new V(FarSole,0),r);
-            q.lt=M.Mix(lastStride.lt,upper?q.lt:0,l);
-            q.rt=M.Mix(lastStride.rt,upper?q.rt:0,r);
+            // Stop directly in the stance of this cut, including short
+            // rests between successive strikes of a planted combo.
+            q.left=V.Mix(lastStride.left,stanceTarget?q.left:new V(NearSole,0),l);
+            q.right=V.Mix(lastStride.right,stanceTarget?q.right:new V(FarSole,0),r);
+            q.lt=M.Mix(lastStride.lt,stanceTarget?q.lt:0,l);
+            q.rt=M.Mix(lastStride.rt,stanceTarget?q.rt:0,r);
             float land=1-M.Smooth(stoppingTime/.049f);
             if(plantLeft)q.left.y*=land;else q.right.y*=land;
             // Ease off the old support only once the free foot has arrived.
@@ -111,10 +111,11 @@ namespace Sakiko.Live {
             else {q.right.y+=lift;q.left.y+=freeLift;}
             if(stoppingTime>=.185f)collecting=false;
         }
-        // A grounded upper cut borrows just the feet of the running pose.
-        // The strike still controls the waist, shoulders, eyes and blade.
-        static bool UpperStride(Clip c){
-            return c.kind==Act.Attack&&c.route==3&&(FirstThree(c.Family)||c.Feral);
+        // Only the feet borrow the stride. Include the horizontal and
+        // upward hook releases, but never a plunge, dash or charged art.
+        static bool StrideCut(Clip c){
+            return c.kind==Act.Attack&&(c.route==1||c.route==2||c.route==3||
+                   c.Family==Crest.Seafarer&&c.route>=18&&c.route<=20);
         }
         void GroundFeet(ref Style q,float phase,float speed){
             float slow=walkGain,fast=runGain,mid=1f-slow-fast;

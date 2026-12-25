@@ -6,11 +6,13 @@ namespace Sakiko.Live {
             bool rising=u.clip.route==2;
             float t=edge.tick,frame=edge.sourceFrame,side=rising?-1:1;
             float[] src=rising?data.combat:data.attack;
-            float raise=Accent(t,-.23f,1.04f,2.21f);
-            float sweep=Accent(t,1.01f,2.31f,4.28f);
-            float follow=Accent(t,2.12f,4.51f,7.38f);
-            float tail=Accent(t,4.64f,6.59f,9.42f);
-            float settle=Ramp(t,5.23f,9.28f);
+            // Two dark preparation cells, then an edge-to-edge cut.
+            // The sleeve leads the belly of the moon by a fraction of a cell.
+            float raise=Accent(t,-.23f,1.76f,3.56f);
+            float sweep=Accent(t,1.82f,3.68f,5.69f);
+            float follow=Accent(t,3.58f,5.20f,7.64f);
+            float tail=Accent(t,5.17f,6.89f,9.42f);
+            float settle=Ramp(t,5.46f,9.28f);
             float active=1-settle;
             float body=(.39f+.61f*Ramp(t,0,.87f))*active;
             // Keep the actor's original hip travel out of the game motor.

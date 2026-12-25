@@ -11,7 +11,7 @@ public sealed partial class SakikoMotion {
     float viewUntil,silkUntil;
     string silkLabel="SILK OFF";
     GUIStyle viewStyle;
-    string ViewLabel {get{return nativeView?"HORNET":"SAKIKO    v2.6.3";}}
+    string ViewLabel {get{return nativeView?"HORNET":"SAKIKO    v2.7.3";}}
 
     void ReadViewKey(){
         if(!active||failed||!sheet||bank==null)return;

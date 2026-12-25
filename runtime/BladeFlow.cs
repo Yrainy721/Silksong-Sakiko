@@ -3,8 +3,8 @@ namespace Sakiko.Live {
     internal sealed partial class Motion {
         float relax,foldArm;
         bool directReturn,followPose;
-        V entryPoint;
-        float entryFore,entryGrip,entryAngle;
+        V entryPoint,entryArc;
+        float entryFore,entryGrip,entryAngle,entryUpperSpan,entryLowerSpan;
         Style relaxed;
         bool clothMotion;
         V lastWristOffset;
@@ -13,13 +13,39 @@ namespace Sakiko.Live {
         bool linkPair;
         int previousCut;
         Crest previousFamily;
+        // A cancelled lash may end on the opposite side of the glove.
+        // Lift the dark transition around the wrist instead of shrinking
+        // the sword to zero and abruptly reversing its bearing.
+        V JoinBend(Clip c,float mid){
+            // Select the side once. Re-evaluating it on every display
+            // tick could flip the bend halfway through a fast crossing.
+            Stroke sample=new Stroke{tick=mid};
+            if(c.MoonCut)MoonArc.Guide(c,new Reach(),ref sample,!grounded);
+            else BriarArc.Guide(c,new Reach(),ref sample);
+            V line=sample.point-entryPoint;
+            float span=line.Mag;
+            if(span<56)return new V();
+            V side=new V(-line.y,line.x)*(1/span);
+            V from=entryPoint-wrist;
+            float offset=from.x*side.x+from.y*side.y;
+            float dist=from.x*line.x+from.y*line.y;
+            if(dist>=0||dist<=-span*span)return new V();
+            float clearance=M.Smooth((54-Math.Abs(offset))/49)*M.Smooth((span-56)/75);
+            float sign=Math.Abs(offset)<8?(c.route==1?1:-1):offset>0?1:-1;
+            return side*(sign*64*clearance);
+        }
+        V ConnectTip(V next){
+            V p=V.Mix(next,entryPoint,carryOver)+entryArc*(4*carryOver*(1-carryOver));
+            if(grounded)p.y=Math.Min(p.y,Floor-4);
+            return p;
+        }
         // Reuse the last elbow across a short gap or a direct cancel.
         // The sword still reaches the effect's outer rim in its first cell.
         void LinkPair(Input u,float dt,bool init){
             Clip c=u.clip;
             if(c.Classic){linkPair=false;pairGap=1;carryOver=0;return;}
             bool rend=IsRend(c);
-            bool pair=Basic(c)||rend||c.MoonCut;
+            bool pair=Basic(c)||rend||c.SpellPair;
             carryOver=0;
             if(!pair){
                 bool open=c.kind==Act.Rest||c.kind==Act.Air||c.kind==Act.Recovery||
@@ -30,24 +56,24 @@ namespace Sakiko.Live {
             // Rage can start between two cuts without changing the arm.
             Crest family=rend?Crest.Beast:c.Family;
             float tick=c.dagger?u.BladeFrame:edge.tick;
+            float lead=c.MoonCut?1.32f:c.BriarCut?1.4f:rend?.61f:c.crest==Crest.Reaper?1.34f:c.dagger?.76f:.78f;
             if(init||before.clip!=c||u.frame+.5f<before.frame){
                 bool across=!init&&u.face*before.face>0&&previousFamily==family&&
-                    pairGap<PairInterval&&(rend||previousCut!=c.route);
+                    pairGap<PairInterval&&(rend||c.SpellPair||previousCut!=c.route);
                 linkPair=across;entryBend=upperBend;
-                if(c.MoonCut&&across){
-                    entryPoint=tip;entryFore=foreBend;entryAngle=blade;
-                    entryGrip=before.clip.MoonCut?foldArm:CarryWeight;
+                if(c.SpellPair&&across){
+                    entryPoint=tip;entryArc=JoinBend(c,.5f*lead);entryFore=foreBend;entryAngle=blade;
+                    entryUpperSpan=upperSpan;entryLowerSpan=lowerSpan;
+                    entryGrip=before.clip.SpellPair?foldArm:CarryWeight;
                 }
             }
             if(linkPair){
-                float lead=c.MoonCut?1.04f:rend?.61f:c.crest==Crest.Reaper?1.34f:c.dagger?.76f:.78f;
-                carryOver=(c.MoonCut?1:rend?.84f:c.crest==Crest.Reaper?.72f:.56f)*(1-Ramp(tick,0,lead));
-                if(c.MoonCut&&carryOver>0){
+                carryOver=(c.SpellPair?1:rend?.84f:c.crest==Crest.Reaper?.72f:.56f)*(1-Ramp(tick,0,lead));
+                if(c.SpellPair&&carryOver>0){
                     // Connect directly from the last displayed point, even
                     // if the other swing was cancelled during its follow.
-                    edge.plain=V.Mix(edge.plain,entryPoint,carryOver);
-                    edge.point=V.Mix(edge.point,entryPoint,carryOver);
-                    edge.arm.y=M.Turn(edge.arm.y,entryFore,carryOver);
+                    edge.plain=ConnectTip(edge.plain);
+                    edge.point=ConnectTip(edge.point);
                     coverSteel=edge.plain.y< -29&&edge.plain.x<83;
                 }
             }
@@ -116,7 +142,7 @@ namespace Sakiko.Live {
             if(strikeImpact.playing)AfterHit(ref q,u);
             else if(full)PairBody(ref q,u);
             else if(pair&&!c.Classic)PairArm(u);
-            else if(c.MoonCut||PounceCut(c)){
+            else if(c.SpellPair||PounceCut(c)){
                 // Fold only after the launch rim / pounce contact. The low
                 // slash comes home before the high return crosses the crown.
                 float t=edge.tick;
@@ -124,6 +150,10 @@ namespace Sakiko.Live {
                     relax=Ramp(t,4.87f,9.23f);
                     foldArm=Ramp(t,c.route==2?6.43f:4.95f,9.26f);
                     if(!linkPair)foldArm+=1-Ramp(t,0,c.route==2?.60f:.46f);
+                }else if(c.BriarCut){
+                    relax=Ramp(t,5.62f,7.86f);
+                    foldArm=Ramp(t,6.55f,7.90f);
+                    if(!linkPair)foldArm+=1-Ramp(t,0,1.03f);
                 }else{
                     relax=Ramp(t,2.57f,4.58f);
                     foldArm=Ramp(t,3.04f,4.68f);
@@ -133,7 +163,7 @@ namespace Sakiko.Live {
                     relaxed=new Style();
                     Carry(ref relaxed,0,0,0);
                 }
-                if(c.MoonCut&&carryOver>0&&entryGrip>0){
+                if(c.SpellPair&&carryOver>0&&entryGrip>0){
                     // Carry the actual grip through the dark cells too. A rapid
                     // cancel can arrive while the wrist is only half relaxed.
                     relaxed.armTop=entryBend;relaxed.armLow=entryFore;
@@ -181,7 +211,7 @@ namespace Sakiko.Live {
             if(!started)return false;
             if(before.clip.DaggerDown||ClosingDown)
                 return Math.Abs(tip.x-head.x)<71&&tip.y<head.y+24&&tip.y<guard.y-8;
-            if(IsRend(before.clip)||before.clip.MoonCut)
+            if(IsRend(before.clip)||before.clip.BriarCut||before.clip.crest==Crest.Shaman&&MoonArc.Sweep(before.clip.route))
                 return tip.y<head.y+27&&tip.x<head.x+64&&tip.y<guard.y-9;
             if(!Basic(before.clip)||before.clip.Classic||before.clip.crest==Crest.Reaper)return false;
             return tip.y<head.y+21&&tip.x<head.x+61&&tip.y<guard.y-12;

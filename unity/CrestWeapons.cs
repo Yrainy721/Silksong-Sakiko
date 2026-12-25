@@ -20,6 +20,7 @@ namespace Sakiko.Live {
         readonly List<Vector2> points=new List<Vector2>(24);
         bool tracked;
         float lastBody,lastContact;
+        V launchDelta,launchAxes;
         Clip bound;
         Crest equipped;
         public Crest Equipped {get{return equipped;}}
@@ -75,6 +76,7 @@ namespace Sakiko.Live {
         }
         void ClearStroke(){
             light=null;surface=null;stripe=null;tracked=false;bound=null;
+            lastBody=lastContact=0;launchDelta=launchAxes=new V();
             tool=null;shape=null;second=null;charged=null;chargeClock=null;
             seen=null;chargeCell=-1;
         }
@@ -240,9 +242,14 @@ namespace Sakiko.Live {
         }
         bool TimeStroke(Clip c,float body,ref Reach g){
             float t,delta=body-lastBody;
-            if(delta<-.005f)tracked=false;
+            if(delta<-.005f){tracked=false;launchDelta=launchAxes=new V();}
             lastBody=body;
             bool lit=TrailTick(c.curve,out t);
+            // A cancelled attack can leave its last sprite on the same
+            // emitter during a new wind-up. Ignore that spent cell until
+            // the new light starts, or the pose would jump to recovery.
+            if(lit&&c.SpellPair&&!tracked&&c.curve.BodyTime(c,body)<1&&t>=(c.MoonCut?4.9f:5.5f))
+                lit=false;
             if(lit){
                 // An interrupted trailing object can survive for a tick.
                 // Never rewind a stroke already in its recovery.
@@ -281,6 +288,14 @@ namespace Sakiko.Live {
                 return a;
             }
             bool lit=tool&&gameplay&&clip.curve!=null&&TimeStroke(clip,body,ref a);
+            if(clip.MoonCut&&tracked&&!lit){
+                // An interrupted projectile may vanish before the hand
+                // completes the arc. Release the last measured extension
+                // on the cut's own clock rather than dropping it in a frame.
+                a.axes=launchAxes;
+                a.shift=MoonArc.LaunchShift(clip.route,a.time,launchDelta);
+                return a;
+            }
             // The rend FX travels away from its owner. Its cell controls
             // timing, but the retracting hand is never translated by the FX.
             if(clip.Rip)return a;
@@ -290,6 +305,8 @@ namespace Sakiko.Live {
                 if(diff.Mag<3)a.shift=diff*64;
             }else if(tool&&(Active(shape)||lit)){
                 var s=tool.transform.localScale;var p=tool.transform.localPosition;
+                if(clip.MoonCut&&tool.transform.parent!=carrier.transform)
+                    p=carrier.transform.InverseTransformPoint(tool.transform.position);
                 var k=new Vector2(s.x/clip.scale.x,s.y/clip.scale.y);
                 if(Valid(k))a.axes=new V(k.x-1f,k.y-1f);
                 var d=new V(clip.position.x-p.x,clip.position.y-p.y);
@@ -297,9 +314,10 @@ namespace Sakiko.Live {
                     Vector3 axis=tool.transform.parent.localScale;
                     d=new V(d.x*axis.x,d.y*axis.y);
                 }
-                // The Shaman blade follows only the casting hand. The disc
-                // moves in world space after release, including during hitstop.
-                if(clip.crest!=Crest.Shaman&&clip.wheel==null&&d.x*d.x+d.y*d.y<1)a.shift=d*64f;
+                if(clip.crest==Crest.Shaman){
+                    if(clip.MoonCut&&lit){launchDelta=d*64f;launchAxes=a.axes;}
+                    if(lit)a.shift=MoonArc.LaunchShift(clip.route,a.time,d*64f);
+                }else if(clip.wheel==null&&d.x*d.x+d.y*d.y<1)a.shift=d*64f;
             }else if(gameplay&&clip.longNeedle){
                 var longNeedle=GlobalSettings.Gameplay.LongNeedleTool;
                 if(longNeedle&&longNeedle.IsEquipped){

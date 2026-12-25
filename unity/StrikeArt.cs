@@ -65,8 +65,10 @@ namespace Sakiko.Live {
         int scene;
         V center;
         Exception error;
+        bool SpellBlade {get{return set==Crest.Shaman||set==Crest.Witch;}}
         public static bool Supports(Crest crest){
-            return crest==Crest.Wanderer||crest==Crest.Hunter||crest==Crest.Beast||crest==Crest.Rage||crest==Crest.Reaper;
+            return crest==Crest.Wanderer||crest==Crest.Hunter||crest==Crest.Beast||crest==Crest.Rage||
+                   crest==Crest.Reaper||crest==Crest.Shaman||crest==Crest.Witch;
         }
         void Watch(GameObject origin,int path,bool rage){
             if(!origin)return;
@@ -89,6 +91,7 @@ namespace Sakiko.Live {
         void Bind(HeroController.ConfigGroup group,Crest crest,Transform current){
             Reset();
             bound=group;root=group.ActiveRoot;set=crest;player=current;
+            if(SpellBlade){BindSpellBlades(group);return;}
             if(crest==Crest.Beast||crest==Crest.Rage){
                 Watch("Slash Rage",1,true);Watch("AltSlash Rage",2,true);
                 Watch("UpSlash Rage",3,true);Watch("WallSlash Rage",6,true);
@@ -110,12 +113,14 @@ namespace Sakiko.Live {
         }
         void Erase(){
             runCount=0;lastStroke=null;lastFrame=0;
+            ClearSpellMarks();
             hitCount=0;trail.Hide();sparks.Hide();
         }
         public void Reset(){
             if(bound==null&&hooks.Count==0)return;
             for(int i=0;i<hooks.Count;i++)hooks[i].Detach();
             hooks.Clear();found.Clear();
+            UnbindSpellBlades();
             bound=null;root=null;player=null;set=Crest.None;Erase();
         }
         public void Dispose(){
@@ -143,6 +148,10 @@ namespace Sakiko.Live {
             if(c==null||c.kind==Act.Collapse||c.kind==Act.Revive||c.kind==Act.Seat||
                c.kind==Act.Music||c.kind==Act.Chart||actor.BackVisible||tint.a==0){
                 Erase();return;
+            }
+            if(SpellBlade){
+                SpellCuts(u,actor,layer,size,tint,page,main,dt);
+                return;
             }
             bool swing=c.kind==Act.Attack&&c.route>0&&Supports(c.crest)&&
                        (c.crest==set||c.Feral&&(set==Crest.Beast||set==Crest.Rage))&&

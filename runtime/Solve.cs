@@ -106,10 +106,11 @@ namespace Sakiko.Live {
             V slope=V.Ray(degrees,seam.Mag*.5f);
             float offset=seam.Mag*.5f-slope.x;
             V target=new V(foot.x+(slope.y>=0?offset:-offset),Floor-foot.y-Math.Abs(slope.y));
-            // The run pose gets SoleInset at the root. During UpSlash the
+            // The run pose gets SoleInset at the root. During attacks the
             // root must stay at the authored attack height, so only the
             // boots inherit that ground line. Release it when braking.
-            if(steppingUpCut)target.y+=SoleInset;
+            if(SpellPlant>0)target.y+=SoleInset*SpellPlant;
+            else if(steppingCut&&attacking)target.y+=SoleInset;
             else if(collecting&&attacking&&grounded)
                 target.y+=SoleInset*(1-M.Smooth(stoppingTime/.091f));
             if(wall){

@@ -26,6 +26,8 @@ namespace Sakiko.Live {
         void CrestFight(ref Style q,Input u,bool air){
             Clip c=u.clip;
             edge=c.curve.Sample(c,u.frame,u.gear);
+            if(c.crest==Crest.Shaman)MoonArc.Guide(c,u.gear,ref edge,air);
+            if(c.BriarCut)BriarArc.Guide(c,u.gear,ref edge);
             bool reaper=c.crest==Crest.Reaper;
             float t=edge.tick,force=edge.pressure;
             int path=c.route;
@@ -273,16 +275,20 @@ namespace Sakiko.Live {
             upperBend=top;
             float fold=1-M.Smooth(((plain-shoulder).Mag-48)/71);
             upperSpan=la*(1-.19f*fold);
+            bool joining=u.clip.SpellPair&&carryOver>0;
+            if(joining)upperSpan=M.Mix(upperSpan,entryUpperSpan,carryOver);
             elbow=shoulder+V.Ray(top,upperSpan);
             V toward=plain-elbow;
             float distance=toward.Mag;
             foreBend=u.clip.MoonCut?MoonForearm(toward.Bearing):
                 toward.Bearing+elbowBias*M.Smooth((distance-44)/67);
+            if(joining)foreBend=M.Turn(foreBend,entryFore,carryOver);
             // Under the chin both links can point in opposite directions
             // in projection. Shorten the sleeve in depth instead of mirroring
             // the glove or swinging the elbow through the character's face.
             float folded=M.Smooth((Math.Abs(M.Delta(top,foreBend))-117)/55);
             lowerSpan=M.Clamp(distance-36,lb*.44f,lb*(1-.41f*folded));
+            if(joining)lowerSpan=M.Mix(lowerSpan,entryLowerSpan,carryOver);
             wrist=elbow+V.Ray(foreBend,lowerSpan);
             V steel=actualGoal-wrist;
             blade=steel.Bearing;lengthMemory=steel.Mag;

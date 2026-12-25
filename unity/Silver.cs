@@ -50,7 +50,7 @@ public sealed partial class SakikoMotion {
             Color32 violet=new Color32(152,158,242,255);
             Color32 amber=new Color32(255,211,131,255);
             // Keep the original silhouette, fade and damage clock. A single
-            // cool edge ties the four crest palettes to the white rapier.
+            // cool edge ties the crest palettes to the white rapier.
             // Leave enough white in the native silhouette to separate
             // a warm cutting edge from the translucent coloured wake.
             if(mode==4){violet=new Color32(165,212,250,255);ice=new Color32(253,254,255,255);}
@@ -61,9 +61,14 @@ public sealed partial class SakikoMotion {
             if(mode==7){violet=new Color32(189,186,245,255);ice=new Color32(252,249,255,255);}
             if(mode==8){violet=new Color32(255,220,155,255);ice=new Color32(255,255,249,255);}
             if(mode==9){violet=new Color32(202,210,251,255);ice=new Color32(245,253,255,255);}
+            if(mode==10){violet=new Color32(126,139,236,255);ice=new Color32(226,253,255,255);}
+            if(mode==11){violet=new Color32(140,54,116,255);ice=new Color32(255,213,202,255);}
             for(int i=0;i<count;i++){
                 var v=vertices[i];
                 float t=Mathf.Clamp01((narrow?v.y-lo.y:v.x-lo.x)/length);
+                // Project onto local -X before the emitter rotates, including
+                // down and reversed cuts. A mirrored hero keeps the lit rim.
+                if(mode>=10&&size.x>.001f)t=Mathf.Clamp01((bounds.max.x-v.x)/size.x);
                 Color32 tone=mode==1||mode>=4?Color32.Lerp(violet,ice,t):
                     mode==2?Color32.Lerp(amber,ice,t):Color32.Lerp(ice,amber,t);
                 Color32 c=rgba[i];
@@ -102,7 +107,7 @@ public sealed partial class SakikoMotion {
         for(int j=0;j<blades.Count;j++)AddTone(blades[j],palette);
         blades.Clear();
     }
-    // Scythe charge is the only stroke here painted by SpriteRenderer.
+    // Scythe charge. The spellblade renderers are bound with their emitters.
     // Preserve opacity, including changes made by the native Animator.
     SpriteRenderer chargeTrail;
     Color trailNative,trailApplied;
@@ -149,13 +154,14 @@ public sealed partial class SakikoMotion {
                 AddTone("Bind Effects/Bind Silk",3);
                 var crest=CrestWeapons.Identify(root);
                 if(crest!=Crest.None){
-                    int tone=crest==Crest.Wanderer?9:crest==Crest.Hunter?4:crest==Crest.Beast?5:crest==Crest.Reaper?7:1;
+                    int tone=crest==Crest.Wanderer?9:crest==Crest.Hunter?4:crest==Crest.Beast?5:crest==Crest.Reaper?7:
+                             crest==Crest.Shaman?10:crest==Crest.Witch?11:1;
                     BindBlades(group.NormalSlashObject,tone);BindBlades(group.AlternateSlashObject,tone);
                     BindBlades(group.UpSlashObject,tone);BindBlades(group.DownSlashObject,tone);
                     if(tone!=1)BindBlades(group.AltUpSlashObject,tone);
                     BindBlades(group.AltDownSlashObject,tone);BindBlades(group.WallSlashObject,tone);
                     BindBlades(group.DashStab,tone);BindBlades(group.DashStabAlt,tone);
-                    BindBlades(group.ChargeSlash,tone==1?2:8);
+                    BindBlades(group.ChargeSlash,tone>=10?tone:tone==1?2:8);
                     if(crest==Crest.Reaper){
                         var upper=root.transform.Find("DashUpper Slash");
                         var down=root.transform.Find("DownSlash New");
@@ -176,7 +182,7 @@ public sealed partial class SakikoMotion {
                             new[]{"Downstab","Dash Stab","Slash Tear","AltSlash Tear","UpSlash Tear","Downstab Tear","Dash Attack Tear"};
                         foreach(string id in names){
                             var effect=root.transform.Find(id);
-                            if(effect)BindBlades(effect.gameObject,1);
+                            if(effect)BindBlades(effect.gameObject,tone);
                         }
                     }else if(crest==Crest.Wanderer){
                         BindBlades(root,0);

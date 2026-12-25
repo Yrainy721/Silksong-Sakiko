@@ -32,10 +32,19 @@ namespace Sakiko.Live {
             // intersection. Project onto the actual hurtbox nearest the
             // striking part of the blade. A dead target may have disabled it.
             var surface=target.GetComponent<Collider2D>();
-            bool guide=runCount>0&&run[0].age<.04f&&lastStroke!=null&&lastStroke.route==wire.path;
+            bool wave=set==Crest.Shaman;
+            bool guide=!wave&&runCount>0&&run[0].age<.04f&&lastStroke!=null&&lastStroke.route==wire.path;
             if(surface&&surface.enabled&&surface.gameObject.activeInHierarchy){
                 V point=origin;
-                if(guide){
+                if(wave||set==Crest.Witch&&!guide){
+                    // The moon may hit after the hand has turned or landed.
+                    // Use the projectile collider and the enemy surface.
+                    var sensor=wire.sensor.GetComponent<Collider2D>();
+                    if(sensor&&sensor.enabled&&sensor.gameObject.activeInHierarchy){
+                        Vector2 near=sensor.ClosestPoint(surface.bounds.center);
+                        point=new V(near.x*64,-near.y*64);
+                    }else point=Room(wire.sensor.transform.position);
+                }else if(guide){
                     V h=run[0].guard,v=run[0].tip-h;
                     V towards=Room(surface.bounds.center)-h;
                     float t=(v.x*towards.x+v.y*towards.y)/Math.Max(1,v.x*v.x+v.y*v.y);
@@ -44,13 +53,20 @@ namespace Sakiko.Live {
                 Vector2 p=surface.ClosestPoint(new Vector2(point.x/64,-point.y/64));
                 at=new V(p.x*64,-p.y*64);
             }
-            if(!((at-origin).Mag<604))return;
+            if(!((at-origin).Mag<(wave?1250:604)))return;
             bool down=wire.path==4||wire.path==5||wire.path==13||spin;
             V dir=Unit(at-origin);
-            if(down)dir=Unit(new V(dir.x*.38f,1));
+            if(wave){
+                var tr=wire.sensor.transform;
+                V axis=Room(tr.TransformVector(new Vector3(-1,0,0)));
+                // Capture the outward normal, including a mirrored or
+                // rotated travelling slash, before the attacker can turn.
+                if(axis.Mag>.01f)dir=Unit(axis);
+            }
+            else if(down)dir=Unit(new V(dir.x*.38f,1));
             else if(wire.path==3||wire.path==17)dir=Unit(new V(dir.x*.61f,-1));
             else if(dir.Mag<.5f)dir=new V(face>=0?1:-1,0);
-            bool heavy=wire.path==9;
+            bool heavy=wire.path==9||set==Crest.Witch&&wire.path==16;
             // Capture the tangent on impact. Moving or turning after a hit
             // must not flip a claw mark or rotate the lingering moon.
             V along=Unit(dir*.45f+Across(dir)*(wire.path==2?-1:1));
@@ -123,6 +139,7 @@ namespace Sakiko.Live {
                 float t=hit.age/hit.life,away=1-(1-t)*(1-t);
                 float flash=1-M.Smooth(hit.age/(hit.charged?.112f:hit.spin?.061f:.08f));
                 float alpha=(1-M.Smooth((t-.12f)/.88f))*(hit.spin?.64f:1);
+                if(SpellBlade){SpellContact(hit,t,away,alpha,flash);continue;}
                 V p=hit.origin;
                 float axis=hit.direction.Bearing;
                 float size=(hit.charged?22:hit.moon?16:hit.spin?9:14)*(.6f+.4f*flash);

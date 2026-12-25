@@ -8,7 +8,7 @@ using InputSample=Sakiko.Live.Input;
 
 // F8 switches the local presentation. The optional F9 practice toggle
 // requests a normal silent refill without changing the maximum silk.
-[BepInPlugin("local.sakiko.motion","Sakiko Motion","2.6.3")]
+[BepInPlugin("local.sakiko.motion","Sakiko Motion","2.7.3")]
 [DefaultExecutionOrder(31585)]
 public sealed partial class SakikoMotion : BaseUnityPlugin {
     public static SakikoMotion Instance {get;private set;}
@@ -115,6 +115,9 @@ public sealed partial class SakikoMotion : BaseUnityPlugin {
         hoop.Track(s,ref u);
         if(s==source&&hero&&hero.cState!=null){
             u.downKick=hero.cState.downSpikeBouncing||hero.cState.downSpikeBouncingShort;
+            // An enemy or a wall can push a stationary attacker backwards.
+            // A recoil velocity on its own must not start a new stride.
+            u.hitPush=hero.cState.recoilingLeft||hero.cState.recoilingRight||hero.cState.recoilFrozen;
             if(actor.WatchingStab||Motion.RunningStroke(u.clip))u.dashKick=StabBounce();
         }
         actor.Charging=s==source&&hero&&hero.cState!=null&&hero.cState.nailCharging;
@@ -208,7 +211,7 @@ public sealed partial class SakikoMotion : BaseUnityPlugin {
         return Draw(s,target,c,i,t,air,group,v,face,dt);
     }
     void StopDesign(){
-        StopDuel();StopSilk();StopStrokes();RestoreFeathers();StopTones();DropTitle();DropHud();
+        StopOvertureArts();StopDuel();StopSilk();StopStrokes();RestoreFeathers();StopTones();DropTitle();DropHud();
     }
     void LateUpdate(){
         ReadViewKey();
@@ -216,7 +219,7 @@ public sealed partial class SakikoMotion : BaseUnityPlugin {
         UpdatePlayer();
         if(Ready){
             UpdateScenes();
-            UpdateFeathers();UpdateTones();UpdateStrokes();UpdateSilk();UpdateDuel();UpdateTitle();UpdateHud();
+            UpdateFeathers();UpdateTones();UpdateStrokes();UpdateSilk();UpdateDuel();UpdateOvertureArts();UpdateTitle();UpdateHud();
         }
     }
     void UpdatePlayer(){

@@ -101,6 +101,8 @@ namespace Sakiko.Live {
         public WheelGuide wheel;
         public bool Extended {get{return crest>=Crest.Hunter;}}
         public bool MoonCut {get{return crest==Crest.Shaman&&(route==1||route==2);}}
+        public bool BriarCut {get{return crest==Crest.Witch&&(route==1||route==2);}}
+        public bool SpellPair {get{return MoonCut||BriarCut;}}
         public bool Feral {get{return crest==Crest.Beast||crest==Crest.Rage;}}
         public bool NewStyle {get{return Feral||crest==Crest.Shaman;}}
         // The last three banks reuse body names with a different live

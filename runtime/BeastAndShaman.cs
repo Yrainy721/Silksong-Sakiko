@@ -152,10 +152,12 @@ namespace Sakiko.Live {
                     q.lt=33+8*beat;q.rt=5-15*beat;
                 }
             }else if(c.route==4){
-                ready=Accent(t,-.73f,.9f,3.45f);
-                beat=Accent(t,1.51f,4.1f,6.3f);
-                ripple=Accent(t,4.04f,5.87f,10.64f);
-                airRelease=Ramp(t,6.22f,12.6f);
+                // A down cast can bounce before the third 40 Hz cell.
+                // Move the arm and weight through the near arc together.
+                ready=Accent(t,-.73f,.20f,1.82f);
+                beat=Accent(t,.18f,1.88f,4.35f);
+                ripple=Accent(t,1.83f,3.72f,9.23f);
+                airRelease=Ramp(t,4.21f,11.04f);
                 q.shift=new V(3*ready+6*beat,-7*ready+7*beat-5*ripple);
                 q.lean=3-7*ready+19*beat+5*ripple;q.skew=13*ready-13*beat;
                 q.eye=.43f*ready+1.34f*beat+.63f*ripple;q.angle=64;

@@ -39,6 +39,7 @@ namespace Sakiko.Live {
                 quick=c.crest==Crest.Wanderer;hunt=c.crest==Crest.Hunter;moon=c.crest==Crest.Reaper;
                 rage=frenzy;wheel=spin;path=c.route;charge=path==9;
                 life=quick?(charge?.087f:.069f):wheel?.058f:moon?(charge?.163f:.139f):hunt?.088f:rage?.086f:.076f;
+                if(SpellBlade)life=set==Crest.Shaman?.064f:charge||path==16?.129f:.104f;
             }
             face=u.face;lastStroke=c;lastFrame=u.frame;
             AgeTrail(dt);

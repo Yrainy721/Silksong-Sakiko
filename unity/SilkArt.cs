@@ -29,7 +29,7 @@ public sealed partial class SakikoMotion {
 }
 
 namespace Sakiko.Live {
-    // All four skills use Stage's projection. Placed cuts and hits live in
+    // All six skills use Stage's projection. Placed cuts and hits live in
     // room pixels, so the next turn cannot mirror their positions.
     internal abstract class SilkPlane {
         protected const int Ice=0xf6fbff, Pearl=0xe7e6ff, Lilac=0xbdaff3, Blue=0x898cdc, Gold=0xf9d69c;

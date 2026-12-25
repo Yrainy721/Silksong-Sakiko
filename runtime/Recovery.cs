@@ -139,7 +139,9 @@ namespace Sakiko.Live {
             bool planted=grounded&&(Moving(activity)||activity==Act.Rest||activity==Act.Turn||
                 activity==Act.Brake||activity==Act.Crouch||activity==Act.Land||
                 activity==Act.Hard||WoundedOnFloor(c)||waking&&c.name=="Wake Up Ground");
-            soleOffset=planted?SoleInset:0;
+            // A one-frame Idle between two spellblade attacks must not
+            // lift the entire body and sword relative to the fixed soles.
+            soleOffset=planted?SoleInset*(1-SpellPlant):0;
             float weight=waking?down.lying:skill.contact;
             if(weight<=0)return;
             float lowest=-200;

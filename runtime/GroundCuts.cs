@@ -5,6 +5,7 @@ namespace Sakiko.Live {
         Crest plantedCrest;
         float plantedWeight;
         float QuickPlant {get{return plantedCrest==Crest.Reaper?0:plantedWeight;}}
+        float SpellPlant {get{return plantedCrest==Crest.Shaman||plantedCrest==Crest.Witch?plantedWeight:0;}}
 
         // Angles above the belt are independent of the pelvis and of the
         // shoulder frame used to solve the rapier. Positive Y points down.
@@ -24,7 +25,17 @@ namespace Sakiko.Live {
             if(attacking){
                 bool first=u.clip.route==1;
                 float t=quick?u.BladeFrame:edge.tick;
-                if(wide){
+                if(u.clip.SpellPair){
+                    // The moving wave and both lashes have different clocks.
+                    // Load the sword shoulder once, carry the chest through
+                    // the rim, then let it unwind across a short combo gap.
+                    bool cast=u.clip.MoonCut;
+                    float side=cast==first?1:-1;
+                    float reach=cast?Accent(t,1.44f,3.78f,6.28f):Accent(t,2.37f,4.39f,6.40f);
+                    float tail=cast?Accent(t,3.88f,5.24f,7.7f):Accent(t,4.45f,5.46f,7.17f);
+                    press=(cast?3.8f:4.6f)*reach+side*(cast?2.3f:3.1f)*tail;
+                    drop=side*(cast?2.7f:3.2f)*(tail-.55f*reach);
+                }else if(wide){
                     // The hips already drive this cut. Let the shoulder
                     // finish just past the broad outer edge, then unwind.
                     float pass=Accent(t,2.35f,first?4.66f:4.94f,7.52f);
@@ -45,7 +56,7 @@ namespace Sakiko.Live {
             }
             // Never restart these filters between the two attacks. In a
             // short idle the chest relaxes before the support feet narrow.
-            float catchUp=init?1:M.Response(dt,wide?31:quick?48:43);
+            float catchUp=init?1:M.Response(dt,SpellPlant>0?34:wide?31:quick?48:43);
             stroke.chest=M.Mix(stroke.chest,press,catchUp);
             stroke.shoulder=M.Mix(stroke.shoulder,drop,catchUp);
             stroke.follow=M.Mix(stroke.follow,stroke.chest,init?1:M.Response(dt,24));
@@ -69,7 +80,7 @@ namespace Sakiko.Live {
 
         void PlantCuts(ref Style q,Input u,bool turn){
             Clip c=u.clip;
-            bool cut=grounded&&!c.Earlier&&Basic(c);
+            bool cut=grounded&&!c.Earlier&&(Basic(c)||c.SpellPair);
             if(cut){
                 // FlipFeet has already reflected the local X coordinates.
                 // Swap the supporting roles on a direct reverse cut so the
@@ -89,6 +100,10 @@ namespace Sakiko.Live {
             }else{
                 plantedCrest=Crest.None;
                 plantedWeight=0;
+                return;
+            }
+            if(SpellPlant>0){
+                SpellStance(ref q,cut,plantedCrest==Crest.Shaman,plantedWeight);
                 return;
             }
             bool wide=plantedCrest==Crest.Reaper,quick=plantedCrest==Crest.Wanderer;
@@ -127,10 +142,77 @@ namespace Sakiko.Live {
             }
         }
 
+        // Both cuts share a pelvis and support width. A moving attacker
+        // replaces just these foot targets with GroundFeet in Motion.Step.
+        // Keep the arm solver and its time untouched even at maximum reach.
+        void SpellStance(ref Style q,bool cut,bool cast,float weight){
+            q.left=new V(NearSole-(cast?4:6.8f)*weight,0);
+            q.right=new V(FarSole+(cast?10:13)*weight,0);
+            q.lt=q.rt=0;
+            q.open=1-(cast?.5f:.73f)*weight;
+            float lean=cast?2.4f:4.2f;
+            float x=cast?1.2f:2.1f;
+            if(!cut){
+                q.shift=new V(x,SoleInset)*weight;
+                q.lean=lean*weight;q.look=-q.lean;
+                q.wind=M.Mix(q.wind,5,weight);
+                q.lift=3*weight;q.flare=6*weight;q.free=-6*weight;
+                return;
+            }
+            float gaze=q.look+q.lean;
+            q.shift.x=x+M.Clamp((q.shift.x-x)*(cast?.33f:.21f),-2.6f,2.6f);
+            q.shift.y=SoleInset+M.Clamp((q.shift.y-(cast?0:4))*.22f,-1.5f,1.5f);
+            q.lean=lean+M.Clamp((q.lean-lean)*(cast?.37f:.24f),-3.5f,3.8f);
+            q.look=-q.lean+M.Clamp(gaze*.33f,-2.5f,2.5f);
+            q.eye*=.49f;q.skew*=.36f;
+            q.wind=5+.56f*(q.wind-7);q.lift=3+.52f*(q.lift-5);
+            q.flare=6+.46f*(q.flare-9);q.free=-6+.43f*(q.free+6);
+            clothBeat*=.69f;clothLoad*=.78f;
+        }
+
+        // Aim the face in screen space after the torso and airborne lean.
+        // Use clip time so a lingering projectile cannot pull the head back.
+        static void SpellGaze(ref Style q,Input u){
+            Clip c=u.clip;
+            bool witch=c.Family==Crest.Witch;
+            float v=M.Sat(u.frame/c.Count),chin,eyes,angle;
+            if(c.route==3){
+                float peak=witch?.37f:.27f,hold=witch?.70f:.61f;
+                chin=Ramp(v,-.04f,peak)*(1-Ramp(v,hold,.98f));
+                eyes=Ramp(v,-.10f,peak-.12f)*(1-Ramp(v,hold-.05f,.91f));
+                angle=witch?-32:-30;
+            }else if(witch&&c.name=="DownSpike Antic"){
+                chin=Ramp(v,-.10f,.89f);eyes=Ramp(v,-.24f,.54f);angle=17;
+            }else if(c.name=="DownSpike Recovery"||c.name=="Downspike Recovery"||c.name=="Downspike Followup"){
+                // Let the normal pose blend release the chin on an early bounce.
+                return;
+            }else if(c.DownCut){
+                float release=1-Ramp(v,witch?.64f:.55f,1);
+                chin=(witch?.52f+.48f*Ramp(v,0,.31f):Ramp(v,-.10f,.22f))*release;
+                eyes=(witch?1:Ramp(v,-.15f,.10f))*(1-Ramp(v,.55f,.94f));
+                angle=witch?33:31;
+            }else return;
+            q.eye=M.Mix(q.eye,angle<0?-1.45f:1.42f,eyes);
+            q.look=M.Mix(q.look,M.Clamp(angle-q.lean,-34,33),chin);
+        }
+
         // Use the same time base as the upward cut. The pupils lead the
         // chin. A blade returning behind the head never drags the eyes back.
         void LookUpCut(ref Style q,Input u){
             Clip c=u.clip;
+            if(c.Feral&&c.kind==Act.Attack&&c.route==3){
+                // Spot the target during the crouch, then lift with the upswing.
+                float f=edge.tick;
+                float focus=Ramp(f,-.28f,1.62f)*(1-Ramp(f,4.06f,5.96f));
+                float lift=Ramp(f,.24f,3.08f)*(1-Ramp(f,4.22f,6.32f));
+                q.eye=M.Mix(q.eye,-1.55f,focus);
+                q.look=M.Mix(q.look,M.Clamp(-34-q.lean,-36,0),lift);
+                return;
+            }
+            if(c.Family==Crest.Witch||c.Family==Crest.Shaman){
+                SpellGaze(ref q,u);
+                return;
+            }
             if(c.kind!=Act.Attack||c.route!=3||!FirstThree(c.Family))return;
             bool wide=c.Family==Crest.Reaper,quick=c.Family==Crest.Wanderer;
             float t=quick?u.frame:edge.tick;

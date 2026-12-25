@@ -131,6 +131,18 @@ namespace Sakiko.Live {
             }
             Return();return false;
         }
+        // One Flight instance per homing needle. The native marker and
+        // damage polygon both point along local -X, even on a turn.
+        internal bool Claw(MeshRenderer source,MeshRenderer hero,Texture2D atlas,
+                           Color32 color,float length,bool behind){
+            if(!CanRead(source)||color.a==0||!Present(source,new Span(-102,204*length-102,0),
+                Vector3.one,color,hero.sharedMaterial,atlas)){Return();return false;}
+            picture.sortingLayerID=hero.sortingLayerID;picture.sortingOrder=hero.sortingOrder;
+            Vector3 p=source.transform.position;
+            p.z=hero.transform.position.z+(behind?.013f:-.012f);
+            picture.transform.position=p;
+            return true;
+        }
         bool Present(Renderer r,Span s,Vector3 flip,Color32 color,Material mat,Texture2D sheet){
             if(!mat||!sheet||Math.Abs(flip.x)<.001f||Math.Abs(flip.y)<.001f){Return();return false;}
             if(hidden!=r)Return();

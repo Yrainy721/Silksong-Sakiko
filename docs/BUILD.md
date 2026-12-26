@@ -8,7 +8,7 @@ Windows 64 位，PowerShell 7，Node.js 24，系统 .NET Framework 4.x 编译器
 
 输出位于 output。重打包前先移走同名 ZIP。脚本不会安装到游戏。标题生成使用 Windows 自带的 Times New Roman Bold。只改 C# 时可把 v2.10.4 玩家包中的 Sakiko.skr 放进 build/BepInEx/plugins/SakikoMotion，跳过 npm 步骤并给 build.ps1 加 -UseExistingRig。
 
-打包脚本生成纯插件。发行整合包另将纯插件与官方 BepInEx 5.4.23.4 Windows x64 原样合并，并包含第三方许可。丰收与制作 Skill 分开提供。
+打包脚本生成纯插件。发行整合包另将纯插件与官方 BepInEx 5.4.23.4 Windows x64 原样合并，并包含第三方许可。增强整合包另含丰收插件与说明。制作 Skill 单独提供。
 
 ## 数据流
 

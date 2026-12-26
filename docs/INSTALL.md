@@ -4,10 +4,10 @@
 
 ## 首次安装，直接解压
 
-1. 下载 [祥子 Windows x64 整合包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.10.4/Sakiko-v2.10.4-Windows-x64-Full.zip)。已包含 BepInEx 5.4.23.4 和祥子 v2.10.4。
+1. 下载 [祥子标准整合包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.10.4/Sakiko-v2.10.4-Windows-x64-Full.zip) 或 [祥子 + 收割者增强整合包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.10.4/Sakiko-v2.10.4-ReaperHarvest-v0.2.14-Windows-x64-Full.zip)，只选一个。都含 BepInEx 5.4.23.4 和祥子 v2.10.4，增强包另含会改变收割者伤害的丰收 v0.2.14。
 2. 在 Steam 库右键《丝之歌》，点「管理 → 浏览本地文件」。复制这个文件夹的路径，里面应有 `Hollow Knight Silksong.exe`。
 3. 右键 ZIP →「全部解压」，把目标位置改成刚复制的路径。若解压软件默认创建与 ZIP 同名的文件夹，取消该选项。也可以先解压，再把里面的所有内容一起复制到 exe 所在目录。
-4. 确认 `winhttp.dll`、`doorstop_config.ini`、`BepInEx` 与游戏 exe 并排，然后从 Steam 启动。进档后站稳，按 F10、5 看留声机。到此安装完成，无需继续下面的手动步骤。
+4. 确认 `winhttp.dll`、`doorstop_config.ini`、`BepInEx` 与游戏 exe 并排，然后从 Steam 启动。进档后站稳，按 F10、5 看留声机。增强包用户可在长椅装备收割者，查看丝线栏下的六段充能槽。到此安装完成，无需继续下面的手动步骤。
 
 **发现已有 winhttp.dll、doorstop_config.ini、BepInEx，或管理器指定了独立目录时，请避免直接覆盖。** 已经使用 BepInEx 5 就下载下方纯插件，按原管理器的目录安装。其他加载器请先确认游戏使用哪套环境。
 
@@ -93,8 +93,8 @@ Hollow Knight Silksong/
 
 退出游戏，先把整个旧 SakikoMotion 文件夹备份到游戏外，再放入新版。如需回退，移走新版，再恢复备份的完整文件夹。只卸载祥子时移走 `BepInEx/plugins/SakikoMotion` 即可，保留其他插件和共用前置。使用带校验功能的角色切换器时请通过原工具管理，手动覆盖可能使校验失效。
 
-整合包升级也只需更换纯插件。若之后要移除前置，先确认没有其他插件依赖，按原安装记录恢复。不要直接删掉有其他模组或配置的 BepInEx 目录。
+只升级祥子时，更换纯插件即可。从增强包换回标准版时，另把 `BepInEx/plugins/ReaperHarvest` 移出游戏目录，覆盖标准包不会自动移除丰收。若之后要移除前置，先确认没有其他插件依赖，按原安装记录恢复。不要直接删掉有其他模组或配置的 BepInEx 目录。
 
 ## 可选 · 收割者增强
 
-[丰收 v0.2.14](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.10.4/ReaperHarvest-v0.2.14.zip) 单独安装，会改变战斗数值。整合包用户已有全部必需前置。详见[安装、关闭、碎丝与真蓄力](REAPER.md)。F8 切换外观不会关闭丰收。
+[丰收 v0.2.14](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.10.4/ReaperHarvest-v0.2.14.zip) 会改变战斗数值。增强包已包含它，无需重复安装。已装标准版的玩家可以单独补装。详见[安装、关闭、碎丝与真蓄力](REAPER.md)。F8 切换外观不会关闭丰收。

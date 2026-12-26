@@ -1,4 +1,14 @@
 #requires -Version 7.0
+<#
+.SYNOPSIS
+Build Sakiko Motion without installing it into the game.
+.PARAMETER GameRoot
+Directory containing Hollow Knight Silksong.exe and BepInEx/core.
+.PARAMETER UseExistingRig
+Reuse the matching release's Sakiko.skr for a C#-only build.
+.EXAMPLE
+./build.ps1 -GameRoot $env:SILKSONG_ROOT -UseExistingRig
+#>
 [CmdletBinding()]
 param(
   [string]$GameRoot=$env:SILKSONG_ROOT,

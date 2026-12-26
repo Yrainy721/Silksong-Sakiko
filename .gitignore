@@ -16,3 +16,8 @@ __pycache__/
 *.pyc
 Thumbs.db
 .DS_Store
+
+# Local installations and personal configuration
+/BepInEx/
+/doorstop_config.ini
+/.doorstop_version

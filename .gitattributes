@@ -4,3 +4,5 @@
 *.gif binary
 *.jpg binary
 *.atlas -text
+*.skl binary
+*.skr binary

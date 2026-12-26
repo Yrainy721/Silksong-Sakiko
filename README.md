@@ -1,23 +1,23 @@
 # 祥之歌 · SAKISONG
 
-《空洞骑士：丝之歌》丰川祥子「旋律的主人」非官方角色 Mod　·　**v2.10.4**
+《空洞骑士：丝之歌》丰川祥子「旋律的主人」非官方角色 Mod　·　**V3.0 正式版**
 
 白剑随八枚纹章切换动作和剑光。首次安装请从下面的整合包中选一个，两个都含 BepInEx 5.4.23.4。
 
 | 下载 | 适合谁 |
 | --- | --- |
-| **[祥子 + 收割者增强「丰收」](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.10.4/Sakiko-v2.10.4-ReaperHarvest-v0.2.14-Windows-x64-Full.zip)** | 想体验碎丝、三段真蓄力与终结斩。**会改变收割者伤害** |
-| [祥子标准整合包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.10.4/Sakiko-v2.10.4-Windows-x64-Full.zip) | 想换角色、保留原版战斗数值 |
-| [祥子纯插件](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.10.4/Silksong-Sakiko-v2.10.4-EightCrests.zip) | 已装 BepInEx 5，或只升级祥子 |
+| **[祥子 + 收割者增强「丰收」](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v3.0/Sakiko-v3.0-ReaperHarvest-v0.2.14-Windows-x64-Full.zip)** | 想体验碎丝、三段真蓄力与终结斩。**会改变收割者伤害** |
+| [祥子标准整合包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v3.0/Sakiko-v3.0-Windows-x64-Full.zip) | 想换角色、保留原版战斗数值 |
+| [祥子纯插件](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v3.0/Silksong-Sakiko-v3.0-EightCrests.zip) | 已装 BepInEx 5，或只升级祥子 |
 
 增强包内的丰收 v0.2.14 默认开启，**在长椅装备收割者纹章后生效**。丝线栏下会出现六段充能槽。切回大黄蜂不会关闭丰收。[查看玩法与关闭方法](docs/REAPER.md) · [安装排错](docs/INSTALL.md)
 
 | 还想做什么 | 去哪里 |
 | --- | --- |
-| 已装祥子，只想补装丰收 | [丰收 v0.2.14 独立包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.10.4/ReaperHarvest-v0.2.14.zip) · [玩法、开关和代价](docs/REAPER.md) |
+| 已装祥子，只想补装丰收 | [丰收 v0.2.14 独立包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v3.0/ReaperHarvest-v0.2.14.zip) · [玩法、开关和代价](docs/REAPER.md) |
 | 看从拉普兰德到祥子的制作过程 | [项目历程](docs/STORY.md) · [动作问题复盘](docs/EXPERIENCE.md) |
-| 用 Codex 继续制作或移植角色 | [下载 Skill](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.10.4/silksong-sakiko-skill-v2.10.4.zip) · [使用方法](docs/SKILL.md) · [源码构建](docs/BUILD.md) |
-| 查找旧版本和校验值 | [所有版本](https://github.com/Yrainy721/Silksong-Sakiko/releases) · [本版 SHA-256](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.10.4/SHA256SUMS.txt) |
+| 用 Codex 继续制作或移植角色 | [下载 Skill](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v3.0/silksong-sakiko-skill-v3.0.zip) · [使用方法](docs/SKILL.md) · [源码构建](docs/BUILD.md) |
+| 查找旧版本和校验值 | [所有版本](https://github.com/Yrainy721/Silksong-Sakiko/releases) · [本版 SHA-256](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v3.0/SHA256SUMS.txt) |
 
 ## 第一次安装
 
@@ -36,7 +36,7 @@
 | F10 | 开关动作排练。点击或按主键盘 1–6 看待机、7–9 看迎战，0 停止 |
 | F1 | 另装[配置管理器](https://github.com/BepInEx/BepInEx.ConfigurationManager/releases/download/v19.1/BepInEx.ConfigurationManager_BepInEx5_v19.1.zip)后，可在 Reaper Harvest → General → Enabled 开关丰收。F8 和 F9 均不控制它 |
 
-## 从 v2.7.3 到 v2.10.4
+## V3.0 正式版亮点
 
 - **战斗工具**接入独立的工具角色，匹配 62 段动作。念珠炮的炮口跟随发射高度。燧石板正握白剑，另一只手从下向上擦火，手在衣服前、白剑后，火光沿剑锋展开。
 - **角色表现**加入战后待机、残血表情、视线跟随、风场与长椅细节。调整灵丝风暴和符文之怒的特效，以及苍白之爪、丝刃冲刺的起落衔接。

@@ -31,6 +31,12 @@ def main():
             required = {"winhttp.dll", "doorstop_config.ini", "BepInEx/core/BepInEx.dll",
                         "BepInEx/core/BepInEx.Preloader.dll", ".doorstop_version", "changelog.txt"}
             check(required.issubset(entries), "Incomplete BepInEx root")
+            harvest = "BepInEx/plugins/ReaperHarvest/ReaperHarvest.dll"
+            if harvest in entries or "ReaperHarvest" in args.zip.name:
+                check(harvest in entries and "ReaperHarvest-README.md" in entries,
+                      "Enhanced bundle missing Reaper Harvest or its guide")
+                required.add("ReaperHarvest-README.md")
+                names.append(harvest)
             for path in entries:
                 check(chr(92) not in path and ":" not in path and
                       not set(path.split("/")).intersection({"", ".", ".."}), "Unsafe ZIP entry")

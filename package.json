@@ -4,7 +4,7 @@
   "private": true,
   "description": "SakiSong / Sakiko Motion offline rig exporter",
   "scripts": {
-    "build:rig": "node tools/export.cjs"
+    "build:rig": "node tools/listening.cjs && node tools/export.cjs"
   },
   "dependencies": {
     "@napi-rs/canvas": "0.1.80",

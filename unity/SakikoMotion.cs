@@ -8,7 +8,7 @@ using InputSample=Sakiko.Live.Input;
 
 // F8 switches the local presentation. The optional F9 practice toggle
 // requests a normal silent refill without changing the maximum silk.
-[BepInPlugin("local.sakiko.motion","Sakiko Motion","2.10.4")]
+[BepInPlugin("local.sakiko.motion","Sakiko Motion","3.0.0")]
 [DefaultExecutionOrder(31585)]
 public sealed partial class SakikoMotion : BaseUnityPlugin {
     public static SakikoMotion Instance {get;private set;}

@@ -1,5 +1,5 @@
 using System.Reflection;
 [assembly: AssemblyTitle("Sakiko Motion")]
-[assembly: AssemblyVersion("2.10.4.0")]
-[assembly: AssemblyFileVersion("2.10.4.0")]
-[assembly: AssemblyInformationalVersion("2.10.4")]
+[assembly: AssemblyVersion("3.0.0.0")]
+[assembly: AssemblyFileVersion("3.0.0.0")]
+[assembly: AssemblyInformationalVersion("3.0.0")]

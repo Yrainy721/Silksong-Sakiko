@@ -11,7 +11,7 @@ public sealed partial class SakikoMotion {
     float viewUntil,silkUntil;
     string silkLabel="SILK OFF";
     GUIStyle viewStyle;
-    string ViewLabel {get{return nativeView?"HORNET":"SAKIKO    v2.7.3";}}
+    string ViewLabel {get{return nativeView?"HORNET":"SAKIKO    v2.10.4";}}
 
     void ReadViewKey(){
         if(!active||failed||!sheet||bank==null)return;
@@ -80,6 +80,7 @@ public sealed partial class SakikoMotion {
         GUI.Label(new Rect(x+slot+k,y,w-slot-2*k,h),label,viewStyle);
     }
     void OnGUI(){
+        DrawPanel();
         float now=Time.unscaledTime,view=viewUntil-now,silk=silkUntil-now;
         bool on=practicePlayer!=null;
         if((view<=0&&silk<=0&&!on)||failed||Event.current.type!=EventType.Repaint)return;

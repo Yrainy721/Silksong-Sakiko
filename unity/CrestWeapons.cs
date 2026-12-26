@@ -248,6 +248,7 @@ namespace Sakiko.Live {
             // A cancelled attack can leave its last sprite on the same
             // emitter during a new wind-up. Ignore that spent cell until
             // the new light starts, or the pose would jump to recovery.
+            if(lit&&c.PointCut&&!tracked&&c.curve.BodyTime(c,body)<.74f&&t>=c.curve.lit-1.15f)lit=false;
             if(lit&&c.SpellPair&&!tracked&&c.curve.BodyTime(c,body)<1&&t>=(c.MoonCut?4.9f:5.5f))
                 lit=false;
             if(lit){

@@ -10,6 +10,11 @@
 | 过场变回原角色 | unity/SceneActors.cs、SceneView.cs | 分清主角、场景替身和视频。只隐藏已匹配且替换成功的对象。 |
 | 血格只在失血时变化 | unity/Keyboard.cs | 满血时也要观察子节点显示状态。 |
 | 修改角色模型 | tools/model.cjs、tools/export.cjs、runtime/Rig.cs | 先核对 Spine 版本、骨骼名、插槽编号、图集与绑定，分开检查正面、背面和基建。 |
+| 工具动作变回原角色 | unity/SceneActors.cs、SceneView.cs、runtime/CombatTools.cs | 区分主角、独立 Tool Hornet、道具与原版弹道。 |
+| 擦火手被衣服遮住 | unity/Stage.cs、FlintLight.cs、ToolInk.cs | 衣服、张开的手、火光和剑分层。 |
+| 移动攻击脚步静止 | runtime/GroundCuts.cs、CrestCombat.cs、CrestTransitions.cs | 下肢跟随速度与步相，剑路跟随攻击进度。 |
+| 待机、风场和长椅 | runtime/IdleGestures.cs、EnvironmentMotion.cs、Bench.cs、unity/Rehearsal.cs | 平地 F10 预览只核对姿势，另查自然触发和打断。 |
+| 丰收联动 | unity/HarvestLink.cs、HarvestInk.cs | 区分插件开关、装备纹章、霸体起点和真蓄满。 |
 
 ## 反馈样例
 

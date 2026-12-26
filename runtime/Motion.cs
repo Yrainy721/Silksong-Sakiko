@@ -2,12 +2,19 @@ using System;
 namespace Sakiko.Live {
     internal struct Input {
         public Clip clip;
+        internal HarvestCue score;
+        internal AttentionCue attention {get;set;}
+        internal AmbientCue ambient {get;set;}
+        internal float? castGap {get;set;}
+        internal float? cannonHeight {get;set;}
         public Crest equipped {get;set;}
         public float frame,dt,vx,vy,face;
         public float BladeFrame {get{return clip.Paired&&gear.timed?gear.time:frame;}}
         public float circlet {get;set;}
         public bool air,ringBound,ringFromBack;
         public bool canIdle {get;set;}
+        internal int rehearsal {get;set;}
+        internal bool replayStart {get;set;}
         public bool dashKick {get;set;}
         public bool downKick {get;set;}
         public bool hitPush {get;set;}
@@ -18,7 +25,7 @@ namespace Sakiko.Live {
     internal struct Style {
         public V shift,grip,left,right;
         public float lean,look,angle,lt,rt,wind,lift,flare,skew,eye,free,open;
-        public float carry,armTop,armLow;
+        public float carry,armTop,armLow,harvestDraw,guardPlant,raisedGrip;
         // Extension of the Beast running leap in the body plane.
         public float pounce;
         public float ring,coil,fan,ringSide;
@@ -65,6 +72,12 @@ namespace Sakiko.Live {
                 armLow=M.Mix(armLow,a.armLow,k);
             }
             carry=M.Mix(carry,a.carry,arm);
+            guardPlant=M.Mix(guardPlant,a.guardPlant,core);
+            if(a.guardPlant==0&&guardPlant<.001f)guardPlant=0;
+            harvestDraw=M.Mix(harvestDraw,a.harvestDraw,arm);
+            if(a.harvestDraw==0&&harvestDraw<.001f)harvestDraw=0;
+            raisedGrip=M.Mix(raisedGrip,a.raisedGrip,arm);
+            if(a.raisedGrip==0&&raisedGrip<.001f)raisedGrip=0;
         }
     }
     internal struct Spring {
@@ -102,7 +115,9 @@ namespace Sakiko.Live {
             BuildMap();
         }
         public void Reset(){
+            feeling=new Feeling();
             EndRest();Charging=false;Painted=null;started=false;Stowed=false;clock=step=airY=hold=spin=phaseLift=flow=pastLean=linked=0;
+            harvestWalk=walkBlend=guardPause=0;guardStepping=false;
             current=new Style();before=new Input();collecting=false;stoppingTime=0;lastPath=0;diveSide=diveExit=0;
             plantedCrest=Crest.None;plantedWeight=0;steppingCut=false;
             stroke=new UpperStroke();
@@ -129,11 +144,12 @@ namespace Sakiko.Live {
         public bool Step(Input u){
             if(u.clip==null||!(u.frame>=0&&u.frame<=u.clip.Count)||!(u.dt>=0))return false;
             if(WoundedOnFloor(u.clip))u.air=false;
+            u.clip=u.clip.DialoguePose();
             float dt=Math.Min(.09f,u.dt);
             bool init=!started,swap=init||u.clip!=before.clip,turn=!init&&u.face*before.face<0;
             Act a=u.clip.kind;
             bool hit=a==Act.Attack,wasStrike=started&&before.clip.kind==Act.Attack;
-            if(!init&&dt==0&&!swap&&!turn&&u.frame==before.frame&&u.air==before.air&&
+            if(!init&&!u.replayStart&&u.rehearsal==before.rehearsal&&!u.score.linked&&!before.score.linked&&!u.attention.contact&&!u.attention.hurt&&dt==0&&!swap&&!turn&&u.frame==before.frame&&u.air==before.air&&
                 u.dashKick==before.dashKick&&u.downKick==before.downKick&&u.equipped==before.equipped&&u.canIdle==before.canIdle&&u.circlet==before.circlet&&u.ringFromBack==before.ringFromBack&&
                 u.ringBound==before.ringBound&&u.rim.x==before.rim.x&&
                 u.rim.y==before.rim.y&&u.rimSlope==before.rimSlope&&
@@ -189,19 +205,33 @@ namespace Sakiko.Live {
             bool pauseStep=(groundCut||between)&&u.hitPush&&!turn;
             steppingCut=(groundCut||between)&&(pauseStep?wasSteppingCut||!init&&Moving(before.clip.kind):
                 abs>(wasSteppingCut?.2f:.55f));
-            bool footStep=groundStep||steppingCut;
+            // The release may clear nailCharging a frame before Commit. Only
+            // borrow the last pose, never extend the gameplay timer.
+            HarvestCue drawCue=u.score;
+            bool canHold=grounded&&drawCue.linked&&!drawCue.Attack&&HarvestCue.Supports(a);
+            if(canHold&&drawCue.load<=0&&!init&&before.score.full&&drawCue.available&&current.harvestDraw>.76f)
+                drawCue=before.score;
+            bool holding=canHold&&drawCue.load>0;
+            bool wasGuardStep=!init&&guardStepping;
+            bool braceWalk=holding&&abs>(wasGuardStep?.12f:.22f)&&!u.hitPush;
+            guardStepping=braceWalk;
+            bool toolStride=grounded&&WalkingTool(u);
+            bool footStep=holding?braceWalk:groundStep||steppingCut||toolStride;
+            GuardTravel(holding,braceWalk,init,dt);
+
             if(turn&&!leap&&!wet&&!ending){
                 FlipFeet(ref current);
                 if(collecting)FlipFeet(ref lastStride);
             }
-            bool previousStep=!init&&(wasSteppingCut||Moving(before.clip.kind)||ReadingStep(before)||
-                (before.clip.kind==Act.Turn&&!before.air&&Math.Abs(before.vx)>1.2f));
+            bool previousStep=!init&&(wasGuardStep||(!(before.score.load>0&&HarvestCue.Supports(before.clip.kind))&&
+                (wasSteppingCut||WalkingTool(before)||Moving(before.clip.kind)||ReadingStep(before)||
+                 before.clip.kind==Act.Turn&&!before.air&&Math.Abs(before.vx)>1.2f)));
             bool entering=footStep&&!previousStep;
             mirrorKnees=grounded&&turn&&previousStep&&(footStep||a==Act.Turn||a==Act.Brake);
             turnSettle=mirrorKnees?.086f:!grounded||hit&&!steppingCut||init?0:entering?.066f:Math.Max(0,turnSettle-dt);
             turnDelta=dt;
             if(footStep&&!pauseStep){
-                Act style=readWalk?Act.Walk:(turningStride||steppingCut)?(abs>11.8f?Act.Sprint:abs<5.5f?Act.Walk:Act.Run):a;
+                Act style=readWalk||braceWalk&&a==Act.Walk?Act.Walk:(turningStride||steppingCut||braceWalk||toolStride)?(abs>11.8f?Act.Sprint:abs<5.5f?Act.Walk:Act.Run):a;
                 Stride(style,abs,dt,entering,turn,vx);
             }else if(a==Act.WallRun){
                 step=M.Wrap(step+dt*M.Clamp(Math.Abs(u.vy)/3.65f,1.5f,3.95f));
@@ -230,7 +260,7 @@ namespace Sakiko.Live {
             // The arm may already be returning while PlantCuts keeps
             // the support feet in place across a short idle interval.
             if(hit){
-                followPose=u.clip.SpellPair||PounceCut(u.clip);
+                followPose=u.clip.ChainCut||PounceCut(u.clip);
                 directReturn=(Basic(u.clip)&&!u.clip.Earlier)||followPose;
                 rendHold=IsRend(u.clip)&&!leap;
             }else{
@@ -249,7 +279,8 @@ namespace Sakiko.Live {
             }
             if(leap)Air(ref q,v,abs);
             string n=u.clip.name;
-            roarTime=n=="Roar Lock"?(swap?0:Math.Min(1,roarTime+dt)):0;
+            benchLids=benchFoot=0;
+            roarTime=n=="Roar Lock"?(swap||u.replayStart?0:Math.Min(1,roarTime+dt)):0;
             if(Special)Perform(ref q,u,leap);
             else switch(a){
              case Act.Collapse:Collapse(ref q,u);break;
@@ -274,7 +305,8 @@ namespace Sakiko.Live {
                     q.look=(a==Act.Crouch?15:-18)*blend;q.shift.y=(a==Act.Crouch?4:-1)*blend;
                     q.lean=(a==Act.Crouch?5:-3)*blend;q.eye=(a==Act.Crouch?1:-1)*blend;
                 }
-                if(n.Contains("Windy")||n=="Idle Updraft"||n=="Updraft Idle")q.wind=11;
+                if(n.Contains("Windy")||n=="Idle Updraft"||n=="Updraft Idle")
+                    q.wind=11*(1-M.Smooth(Math.Abs(u.ambient.flow)/.52f));
                 if(hold>0&&!leap&&lastPath==0)Guard(ref q,hold);
                 break;
              case Act.Walk:case Act.Run:case Act.Sprint:
@@ -385,7 +417,15 @@ namespace Sakiko.Live {
                 break;
             }
 
-            if(quietTime>0||u.canIdle)RestPhrase(ref q,u,turn,abs,dt);
+            bool manual=u.rehearsal>0&&u.canIdle&&a==Act.Rest&&grounded&&!turn&&
+                !holding&&!Charging&&!Stowed&&!collecting&&hold<=0&&abs<=.16f;
+            if(u.replayStart||(!init&&before.rehearsal!=0&&u.rehearsal==0)){
+                EndRest();current.shut=current.glance=current.eye=0;
+            }
+            if(manual)feeling=new Feeling();
+            bool reserved=!manual&&ReadFeeling(ref q,u,turn,abs,dt,holding);
+            if(reserved||u.rehearsal<0)EndRest();
+            else if(quietTime>0||u.canIdle)RestPhrase(ref q,u,turn,abs,dt);
             if(!jump.free&&!hit&&leap&&a==Act.Air&&hold>0){q.grip.x+=4;q.grip.y-=6;}
             // The folded airborne elbow opens again as the feet descend.
             if(!jump.free&&(hold<=0||lastPath!=0)){
@@ -408,10 +448,12 @@ namespace Sakiko.Live {
             else if(hold>0&&!jump.free)q.carry=0;
             if(!hit&&u.clip.Extended&&a!=Act.Bind)CrestLink(ref q,u,leap);
             if(jump.active&&!jump.free)ShapeJump(ref q,u);
+            if(a==Act.Bind)RuneHands(ref q,M.Smooth((.93f-q.unwind)/.77f),0,0);
             float previousFold=foldArm;
             BladeFlow(ref q,u,leap,dt,init);
             PlantCuts(ref q,u,turn&&!previousStep&&!steppingCut&&!collecting);
             LookUpCut(ref q,u);
+            if(toolStride)GroundFeet(ref q,step,abs);
             if(steppingCut){
                 if(pauseStep){
                     q.left=current.left;q.right=current.right;
@@ -432,6 +474,7 @@ namespace Sakiko.Live {
                 q.carry*=1-fold;
                 q.grip=V.Mix(q.grip,new V(5,21),fold);
             }
+            FloatCast(ref q,u,init,dt);
             float core=init?1:M.Response(dt,hit?48:moving?38:a==Act.Land||a==Act.Hard?41:a==Act.Guard?45:a==Act.Double?36:27);
             if(!init&&(a==Act.Seat||a==Act.Music))core=M.Response(dt,33);
             // After the thrust the torso is far ahead of the running hips.
@@ -471,14 +514,16 @@ namespace Sakiko.Live {
                 core=M.Response(dt,water.struck?50:28);
                 feet=M.Response(dt,28);hand=M.Response(dt,37);
             }
-            bool softStop=grounded&&(a==Act.Brake||a==Act.Rest||a==Act.Turn||a==Act.Chart||groundCut)&&!footStep;
+            // The foot limiter and stop must see the final target exactly once.
+            if(holding)HoldFinale(ref q,drawCue,braceWalk,abs);
+            bool softStop=grounded&&(holding||a==Act.Brake||a==Act.Rest||a==Act.Turn||a==Act.Chart||groundCut)&&!footStep;
             bool settling=softStop&&(collecting||previousStep);
             if(!softStop)collecting=false;
             if(footStep){
                 if(!init)MatchFootSpeed(ref q,abs,dt);
                 feet=1;
             }else if(settling){
-                CollectFeet(ref q,dt,previousStep,groundCut||plantedWeight>0);
+                CollectFeet(ref q,holding?dt*1.23f:dt,previousStep,holding||groundCut||plantedWeight>0);
                 feet=1;
             }
             if(turn&&!leap&&!wet&&!ending){feet=Math.Max(feet,.74f);core=Math.Max(core,.62f);}
@@ -496,7 +541,7 @@ namespace Sakiko.Live {
             if(init||hit||!(groundStep||a==Act.Rest||a==Act.Brake||a==Act.Turn||a==Act.Air||
                     a==Act.Double||a==Act.Land||a==Act.Recovery||a==Act.Dash))cutExit=0;
             else if(wasStrike)cutExit=before.clip.Projects?before.clip.route:0;
-            if(wasStrike&&!hit&&(Basic(before.clip)||IsRend(before.clip)||before.clip.SpellPair||PounceCut(before.clip))&&previousFold>.68f)cutExit=0;
+            if(wasStrike&&!hit&&(Basic(before.clip)||IsRend(before.clip)||before.clip.ChainCut||PounceCut(before.clip))&&previousFold>.68f)cutExit=0;
             if(cutExit==0)leavingCrest=false;
             else if(wasStrike)leavingCrest=before.clip.Extended;
             if(cutExit!=0&&q.carry>0){
@@ -515,7 +560,7 @@ namespace Sakiko.Live {
                 // This is the previous local solution, before the final
                 // tilt of the character. It also covers the wheel.
                 current.grip=lastWristOffset;
-                if((Basic(before.clip)&&!before.clip.Classic)||(IsRend(before.clip)||before.clip.SpellPair||PounceCut(before.clip))&&previousFold>0){
+                if((Basic(before.clip)&&!before.clip.Classic)||(IsRend(before.clip)||before.clip.ChainCut||PounceCut(before.clip))&&previousFold>0){
                     current.carry=previousFold;
                     current.armTop=q.armTop+M.Delta(q.armTop,upperBend);
                     current.armLow=q.armLow+M.Delta(q.armLow,foreBend);
@@ -543,6 +588,10 @@ namespace Sakiko.Live {
             }
             if(a==Act.Hang&&swap&&!init&&before.clip.kind!=Act.Hang)hand=1;
             if(a==Act.Guard&&!init)hand=M.Response(dt,86);
+            if(!init&&suspension.active){
+                core=M.Response(dt,suspension.inSpell?32:25);
+                feet=M.Response(dt,grounded?38:30);
+            }
             current.Approach(q,core,feet,hand);
             if(init)current=q;
             if(Special){
@@ -584,6 +633,9 @@ namespace Sakiko.Live {
                 current.song=current.seat=current.page=current.mend=current.gesture=0;
             }
             if(hit||a==Act.Guard)current.carry=0;
+            if(!u.score.linked||hit||leap||!HarvestCue.Supports(a))current.harvestDraw=0;
+            if(a!=Act.Stagger&&a!=Act.Salute&&a!=Act.Rally&&a!=Act.Rest)current.raisedGrip=0;
+            if(!holding&&!(u.score.waiting&&u.score.Cut(u.clip)))current.guardPlant=0;
             if((a!=Act.Air&&a!=Act.Double&&a!=Act.Glide)||RidingWind(u))current.ring=current.coil=current.fan=current.ringSide=0;
             if(!hit&&!init){
                 // A wall hit can finish behind the torso. Pass low on the
@@ -607,6 +659,7 @@ namespace Sakiko.Live {
             AirMaterials(u,dt,init,turn,vx);
             WaterMaterials(u,dt,init,turn);
             Secondary(u,dt,init,turn,leap,v,vx,footStep);
+            EnvironmentMotion(u,dt,init);
             if(u.clip.InWheel){
                 WheelPhase(u,init,swap);
             }else if(ending){
@@ -623,13 +676,14 @@ namespace Sakiko.Live {
                 spin=M.Turn(spin,0,M.Response(dt,hit?58:26));if(Math.Abs(M.Delta(spin,0))<.1f)spin=0;
             }
             if((hit&&u.clip.wheel==null)||Painted!=null||sidestep||pitch!=0)spin=0;
+            ReadBrace(u);
             ReadBreath();
             // Let the hips finish the previous stroke after the shoulder
             // starts the next one. Airborne turns never restart a jump.
             airHip=M.Mix(airHip,jump.twist,init?1:M.Response(dt,jump.active?24:36));
             if(Math.Abs(airHip)<.001f&&jump.twist==0)airHip=0;
             Balance(footStep&&!leap,turn,dt,init);
-            Posture(u.clip,groundStep,abs,leap,dt,init);
+            Posture(u.clip,holding?braceWalk:groundStep,abs,leap,dt,init);
             Solve(u,init,dt);
             FloorContact(u.clip);
             if(skill.hang>0)SeatOnRing(u);
@@ -659,8 +713,8 @@ namespace Sakiko.Live {
             for(int j=0;j<source.Length;j++)source[j]=Mat.Blend(l[j],r[j],sample-i);
             DrapeTrain();
             order=data.blink[i];
-            bool sleep=current.shut>.48f;
-            if(attacking||Math.Abs(current.eye)>.5f||sleep){
+            bool sleep=current.shut>.48f||recoilCloth.blink;
+            if(attacking||Math.Abs(current.eye)>.5f||sleep||feeling.intent>.22f||feeling.gold>.04f){
                 // Opening the eyelid also requires its bones. Changing attachment
                 // visibility alone leaves the pupils under a closed mask.
                 order=sleep?1:0;
@@ -673,6 +727,8 @@ namespace Sakiko.Live {
                     }
                 }
             }
+            float lidsWeight=Math.Max(feeling.lids,M.Smooth(benchLids/.49f));
+            if(order==0&&lidsWeight>.005f)NarrowEyes(lidsWeight);
             stack=data.stacks[order];
         }
     }

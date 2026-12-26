@@ -1,4 +1,4 @@
 interface:
-  display_name: "祥之歌 · 丝之歌动作制作"
-  short_description: "制作和维护祥子实时骨骼模组，核对发布包并把实机手感交给玩家验收"
+  display_name: "祥之歌 · 实时骨骼与特效"
+  short_description: "定位八纹章动作、手部遮挡与工具特效，核对纯插件和整合包"
   default_prompt: "使用 $silksong-sakiko 处理这个动作问题，完成制作和必要的打包核对，再给我一份简短的人工试玩清单。"

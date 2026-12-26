@@ -102,6 +102,9 @@ namespace Sakiko.Live {
         public bool Extended {get{return crest>=Crest.Hunter;}}
         public bool MoonCut {get{return crest==Crest.Shaman&&(route==1||route==2);}}
         public bool BriarCut {get{return crest==Crest.Witch&&(route==1||route==2);}}
+        public bool PointCut {get{return (crest==Crest.Architect||crest==Crest.Seafarer)&&
+            (route==1||route==2)&&!Hooked&&!Tension;}}
+        public bool ChainCut {get{return SpellPair||PointCut;}}
         public bool SpellPair {get{return MoonCut||BriarCut;}}
         public bool Feral {get{return crest==Crest.Beast||crest==Crest.Rage;}}
         public bool NewStyle {get{return Feral||crest==Crest.Shaman;}}
@@ -242,6 +245,9 @@ namespace Sakiko.Live {
         public V[] xy;
         public int[] triangles;
         public byte red,green,blue,alpha;
+        internal Layer(int vertices,int indices){
+            points=new Vertex[vertices];xy=new V[vertices];triangles=new int[indices];
+        }
         public Layer(BinaryReader r,int joints,int maxLinks=8){
             id=r.ReadByte();name=M.Text(r);isMask=r.ReadByte()!=0;mask=r.ReadByte();
             int n=r.ReadUInt16(),t=r.ReadUInt16();

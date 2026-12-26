@@ -1,61 +1,48 @@
 # 祥之歌 · SAKISONG
 
-《空洞骑士：丝之歌》丰川祥子「旋律的主人」非官方角色 Mod　·　**v2.7.3 八纹章版**
+《空洞骑士：丝之歌》丰川祥子「旋律的主人」非官方角色 Mod　·　**v2.10.4**
 
-**[下载玩家安装包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.7.3/Silksong-Sakiko-v2.7.3-EightCrests.zip)　·　[下载 BepInEx 前置](https://github.com/BepInEx/BepInEx/releases/download/v5.4.23.4/BepInEx_win_x64_5.4.23.4.zip)　·　[第一次安装？看分步教程](docs/INSTALL.md)**
+**[首次安装 · 下载 Windows x64 整合包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.10.4/Sakiko-v2.10.4-Windows-x64-Full.zip)**　·　**[已有 BepInEx 5 · 下载纯插件](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.10.4/Silksong-Sakiko-v2.10.4-EightCrests.zip)**　·　[安装排错](docs/INSTALL.md)
 
-![祥之歌，丰川祥子挥动白剑，剑尖牵出音符](docs/images/cover.jpg)
+![祥子挥动白剑，剑尖牵出音符](docs/images/cover.jpg)
 
-## v2.7.3 更新
+想用祥子跑图、打 Boss，上面两个包选一个就够了。白剑跟随八枚纹章的动作和剑光，操作与命中判定沿用游戏本身。留声机待机默认无声。
 
-- 八枚纹章移动普攻时延续走跑步伐，连击和换向时保持步伐节奏。
-- 女巫和萨满重调两段普攻剑路、连招和命中特效，上劈抬头、下劈低头。野兽普通与狂暴状态也加入上劈抬头。
-- 新增符文之怒和苍白之爪特效。符文之怒用白剑指挥符文依次爆发。
-
-| 适配范围 | 内容 |
+| 还想做什么 | 去哪里 |
 | --- | --- |
-| 白剑动作 | 漫游者、猎手、收割者、野兽、萨满、建筑师、女巫、DLC 纹章 Seafarer |
-| 纹章专属攻击特效 | 漫游者、猎手、收割者、野兽、女巫、萨满 |
-| 丝技能特效 | 丝线风暴、丝之矛、十字绣、丝刃冲刺、符文之怒、苍白之爪 |
+| 给收割者加入碎丝与真蓄力，会改变伤害 | [丰收 v0.2.14 独立包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.10.4/ReaperHarvest-v0.2.14.zip) · [玩法、开关和代价](docs/REAPER.md) |
+| 看从拉普兰德到祥子的制作过程 | [项目历程](docs/STORY.md) · [动作问题复盘](docs/EXPERIENCE.md) |
+| 用 Codex 继续制作或移植角色 | [下载 Skill](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.10.4/silksong-sakiko-skill-v2.10.4.zip) · [使用方法](docs/SKILL.md) · [源码构建](docs/BUILD.md) |
+| 查找旧版本和校验值 | [所有版本](https://github.com/Yrainy721/Silksong-Sakiko/releases) · [本版 SHA-256](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.10.4/SHA256SUMS.txt) |
 
-**F8** 在祥子和原版大黄蜂之间切换。**F9** 开关无限丝线，默认关闭，开启时显示 **INF SILK**。回主菜单或重启后关闭。已补的丝量会保留，正常游玩建议保持关闭。
+## 第一次安装
 
-## 可选玩法插件 · [收割者「丰收」v0.2.9](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.7.3/ReaperHarvest-v0.2.9.zip)
+1. 退出游戏。在 Steam 库右键《丝之歌》，选「管理 → 浏览本地文件」。找到 `Hollow Knight Silksong.exe`。
+2. **第一次装 Mod**，把整合包里的文件直接解压到这一层。`winhttp.dll` 要和游戏 exe 并排。整合包已含 BepInEx 5.4.23.4，无需安装器，也不用再下载前置。
+3. 从 Steam 启动游戏。若没有变化，先检查是否多套了一层压缩包同名目录。
 
-**会改变战斗数值**，可单独使用。装备收割者后可积累碎丝、触发强化斩和三段真蓄力。第三段有霸体，首次有效受伤会额外扣一格血。只想换皮肤请跳过这个包。
+**已经装过 BepInEx 5 或使用管理器**，请选纯插件包。退出游戏，将旧 `SakikoMotion` 目录移出游戏备份，再将包内 `BepInEx` 合并到根目录。停用其他主角替换插件。两个包都不附带丰收。
 
-- 两个包都只需 [BepInEx 5.4.23.4 Windows x64](https://github.com/BepInEx/BepInEx/releases/download/v5.4.23.4/BepInEx_win_x64_5.4.23.4.zip)。退出游戏，将所选包内的 BepInEx 文件夹合并到游戏根目录。丰收的详细玩法见包内 ReaperHarvest-README.md。
-- **丰收默认开启**，仅装备收割者时生效。装好[可选配置管理器（BepInEx 5 版）](https://github.com/BepInEx/BepInEx.ConfigurationManager/releases/download/v19.1/BepInEx.ConfigurationManager_BepInEx5_v19.1.zip)后按 **F1**，找到 Reaper Harvest → General → Enabled。
-- 不装管理器也能切换。首次启动后退出游戏，打开 `BepInEx/config/local.silksong.reaperharvest.cfg`，在 `[General]` 下设 `Enabled = false` 关闭，改为 `true` 开启，保存后重启。只想关闭真蓄力就改 `[TrueCharge]` 下的 Enabled。关闭插件会清空丰收进度。
-- **F8 和 F9 都不控制丰收**。切回大黄蜂后，丰收仍按自身设置生效。
+进入存档，在安全的平地站稳后按 **F10 → 5**，可以直接看祥子坐下听留声机。移动即可打断，游戏不会暂停。
 
-## 祥子安装速查
+| 按键 | 用途 |
+| --- | --- |
+| F8 | 祥子和原版大黄蜂之间切换，只切外观 |
+| F9 | 练习用无限丝线，默认关闭。开启时显示 INF SILK，回主菜单或重启后关闭，已补的丝仍保留 |
+| F10 | 开关动作排练。点击或按主键盘 1–6 看待机、7–9 看迎战，0 停止 |
+| F1 | 另装[配置管理器](https://github.com/BepInEx/BepInEx.ConfigurationManager/releases/download/v19.1/BepInEx.ConfigurationManager_BepInEx5_v19.1.zip)后，可在 Reaper Harvest → General → Enabled 开关丰收。F8 和 F9 均不控制它 |
 
-Windows 64 位 · 游戏 1.1.33404 · BepInEx 5.4.23.4 · 支持八枚纹章
+## 从 v2.7.3 到 v2.10.4
 
-1. 退出游戏，Steam 库右键游戏 → 管理 → 浏览本地文件。能看到 `Hollow Knight Silksong.exe` 的那一层就是游戏根目录。
-2. 第一次装前置时，把上方 **BepInEx_win_x64** 压缩包里的文件全部复制到根目录。确认 `winhttp.dll` 与游戏 exe 并排。启动一次到主菜单再退出。已装好 BepInEx 5 可以跳过。
-3. 解压 **Silksong-Sakiko-v2.7.3-EightCrests.zip**，把里面的 BepInEx 文件夹合并到根目录。检查 `BepInEx/plugins/SakikoMotion/` 下同时有 `SakikoMotion.dll` 和 `Sakiko.skr`。
-4. 停用其他主角替换插件，启动游戏。进存档后可在长椅切换已获得的纹章。不用安装 Stitchwork、拉普兰德或开发素材。
-
-[完整目录树、升级卸载和日志排错](docs/INSTALL.md) · [全部发布附件](https://github.com/Yrainy721/Silksong-Sakiko/releases/tag/v2.7.3)
-
-## 让白剑当一次指挥棒
-
-平地站稳约 **4.5 秒**，祥子会闭眼点两拍，音符从剑尖升起。继续等到约 **16.5 秒**，她会提裙颔首。移动和出招可随时打断。
-
-角色使用实时骨骼与局部手绘，保留原版输入、移动、攻击判定和伤害。包含八纹章白剑动作、双翼滑翔、头发裙摆、演奏、血条头像、丝线琴键和主菜单。
+- **战斗工具**接入独立的工具角色，匹配 62 段动作。念珠炮的炮口跟随发射高度。燧石板正握白剑，另一只手从下向上擦火，手在衣服前、白剑后，火光沿剑锋展开。
+- **角色表现**加入战后待机、残血表情、视线跟随、风场与长椅细节。调整灵丝风暴和符文之怒的特效，以及苍白之爪、丝刃冲刺的起落衔接。
+- **纹章**补上建筑师与 Seafarer 的专属攻击特效。漫游者、猎手、收割者、野兽、萨满、女巫、建筑师和 Seafarer 都有对应的白剑动作与特效。
+- **可选联动**装上丰收后，祥子会显示碎丝晶片、小祥头像充能槽、霸体金扣和绯红终结斩。只装祥子不会改变收割者数值。
 
 | 漫游者连斩 | 掌心向外的格挡 |
 | --- | --- |
-| ![开发期连斩慢放](docs/images/wanderer.gif) | <img src="docs/images/guard.png" width="230" alt="持剑格挡定姿"> |
+| ![开发期连斩慢放](docs/images/wanderer.gif) | <img src="docs/images/guard.png" width="230" alt="格挡定姿"> |
 
-封面是 AI 辅助绘制的宣传插画。表内为开发期动作预览。[标题预览](docs/images/title.png) · [血条设计](docs/images/hud.png)
+封面为 AI 辅助绘制的宣传插画，表内为开发期预览。[标题画面](docs/images/title.png) · [血条设计](docs/images/hud.png) · [素材来源与权利说明](assets/README.md)
 
-预渲染影片保留原角色，个别特殊镜头可能出现原角色。
-
-## 制作资料
-
-[源码构建](docs/BUILD.md) · [项目经验与人工试玩](docs/EXPERIENCE.md) · [素材清单](assets/README.md) · [Codex Skill](skills/silksong-sakiko/SKILL.md)
-
-本项目建议 **AI 做好，玩家实机测试**。反复让 AI 跑游戏和看回放很耗时间和 token，对手感、透视和短暂穿模的判断也可能不准确。欢迎在 [Issues](https://github.com/Yrainy721/Silksong-Sakiko/issues) 附上前后动作、纹章和短视频。
+预渲染影片保留原角色，少数特殊镜头可能出现原角色。本次玩家确认了燧石板修改，工具片段数是映射统计，其他场景仍欢迎[反馈](https://github.com/Yrainy721/Silksong-Sakiko/issues)。请附版本、纹章、前一个动作和触发方式，有几秒短视频更好。

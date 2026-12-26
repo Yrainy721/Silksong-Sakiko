@@ -29,6 +29,7 @@ public sealed partial class SakikoMotion {
             return layer;
         }
         public void Hide(){
+            ReleaseFlint();
             hoop.Clear();
             if(foreground)foreground.enabled=false;
             if(body)body.enabled=false;
@@ -89,6 +90,9 @@ public sealed partial class SakikoMotion {
                 if(s.carry!=null)s.carry.Clear();
             }
             bool contact=!split&&hoop.CanSplit(pose,cue);
+            if(s.toolBody&&cue.clip.kind==Act.Flint&&!pose.Stowed&&!split&&!contact&&capture==null)
+                TrackFlint(src);
+            else if(maskedLight!=null&&maskedLight.Count>0)ReleaseFlint();
             stage.Stream(pose,bodyMesh,size,tint,false,split?Stage.Pass.BehindLace:
                          contact?Stage.Pass.OverRing:Stage.Pass.Whole);
             Show(src,body,mat,offset,src.sortingOrder);

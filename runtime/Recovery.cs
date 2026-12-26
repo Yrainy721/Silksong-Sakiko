@@ -124,6 +124,7 @@ namespace Sakiko.Live {
                 case Act.Struggle:return c.name!="Weak Fall"&&c.name!="Grab Escape"&&c.name!="Idle Slap";
                 case Act.Stagger:return c.name=="Weakened Stun"||c.name=="Idle Hurt"||
                     c.name.StartsWith("Hurt Look ",StringComparison.Ordinal);
+                case Act.Talk:
                 case Act.Listen:return c.name.StartsWith("Idle Hurt",StringComparison.Ordinal)||
                     c.name.StartsWith("Hurt ",StringComparison.Ordinal);
                 case Act.Kneel:return c.name=="DropToWounded";
@@ -142,6 +143,8 @@ namespace Sakiko.Live {
             // A one-frame Idle between two spellblade attacks must not
             // lift the entire body and sword relative to the fixed soles.
             soleOffset=planted?SoleInset*(1-SpellPlant):0;
+            if(suspension.active)soleOffset=SoleInset*(1-suspension.lift)*
+                (grounded?1:1-M.Smooth((suspension.exit-.23f)/.29f));
             float weight=waking?down.lying:skill.contact;
             if(weight<=0)return;
             float lowest=-200;

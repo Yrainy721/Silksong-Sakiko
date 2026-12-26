@@ -6,6 +6,36 @@ namespace Sakiko.Live {
         // accounting for the short bench where the floor rises to y=116.
         internal static readonly V SeatPivot=new V(-6.8f,45.5f);
         float sitClock;
+        float benchTime,benchLids,benchFoot;
+        void QuietBench(ref Style q,Input u,float dt,bool first){
+            // Only the ordinary seated loop. Leave sleep/wake, directed
+            // glances, inventory, Needolin and the menu performer alone.
+            bool entering=first||before.clip.name!="Sit Idle"||
+                before.attention.room!=u.attention.room;
+            benchTime=entering?0:(benchTime+dt)%20f;
+            float t=benchTime;
+            float breath=M.Wave(.25f*t-.09f)*M.Smooth(t/.85f);
+            float rest=Envelope(t,1.52f,2.72f,4.18f,5.35f);
+            float nod=Envelope(t,1.94f,3.26f,3.98f,5.85f);
+            float listen=Envelope(t,7.63f,8.51f,9.29f,10.85f);
+            float droop=Envelope(t,12.01f,13.82f,15.39f,17.11f);
+            float drowse=Envelope(t,12.64f,14.46f,15.37f,17.48f);
+            float lift=Envelope(t,15.72f,16.47f,16.77f,17.92f);
+            float exhale=Envelope(t,2.04f,3.38f,3.66f,5.2f);
+            float ease=Envelope(t,0,1.05f,18.66f,20);
+            benchLids=Math.Max(rest,droop);
+            benchFoot=Envelope(t,6.43f,6.91f,7.02f,7.83f)-.25f*Envelope(t,7.54f,7.93f,8.03f,8.53f);
+            q.shut=Math.Max(q.shut,Math.Max(rest,droop));
+            q.look+=4.5f*nod-3.1f*listen+7.85f*drowse-2.95f*lift+.66f*breath*ease;
+            q.lean+=1.56f*exhale+2.22f*drowse-.53f*breath*ease;
+            q.glance+=.155f*listen-.086f*drowse;
+            q.eye+=.54f*nod-.69f*listen+.6f*drowse;
+            // Counter the small shoulder roll so the gloved hand rests
+            // on the lap while the collar and loose locks settle.
+            q.armTop-=.91f*exhale+1.37f*drowse;
+            q.armLow-=.69f*exhale+.92f*drowse;
+            q.wind+=.71f*breath*ease+.8f*listen-1.2f*lift;
+        }
         internal bool Recital {get;set;}
         int trainRoot;
         // At a bench the long pendant already rests against the skirt. The
@@ -123,6 +153,8 @@ namespace Sakiko.Live {
                 q.lean+=1.1f*breath;q.look+=2+1.5f*M.Wave(.3f*sitClock-.1f);
                 q.wind+=1.5f*M.Wave(.4f*sitClock);
             }
+            if(!Recital&&n=="Sit Idle"&&u.attention.live)
+                QuietBench(ref q,u,dt,first);
             if(song>0)PlayLyre(ref q);
         }
         void SeatedLeg(bool near,V waist,V ankle,float seam,ref V socket,ref V knee,ref V shoe,ref Mat boot){
@@ -134,6 +166,10 @@ namespace Sakiko.Live {
             if(near){foot.x-=4;mid.x-=1.5f;}
             else {foot.x+=4;mid.x+=1.25f;}
             float angle=SitValue(i+6)*.66f;
+            if(near&&benchFoot!=0){
+                foot.x+=2.35f*benchFoot;foot.y-=.62f*benchFoot;
+                angle-=3.65f*benchFoot;
+            }
             if(Recital){
                 float arc=M.Wave(sitClock*.6f+(near?0:.39f));
                 foot.x+=6*arc;foot.y-=1.4f*arc*arc;angle-=6*arc;

@@ -101,6 +101,19 @@ namespace Sakiko.Live {
             float t=M.Sat(u.frame/u.clip.Count);
             item=new Mat{a=1,d=1};
             if(m.NoteProgress>0){Downbeat(m,tint);return;}
+            if(m.Shine>.001f){
+                V point=V.Mix(m.guard,m.tip,m.ShinePosition);
+                V span=(m.tip-m.guard)*.12f;
+                Wash(tint,.72f*m.Shine);
+                Strip(m.GoldReflection?gilt:frost,2,point.x-span.x,point.y-span.y,point.x+span.x,point.y+span.y);
+                Glint(point,6.7f*m.Shine,m.GoldReflection?gilt:pearl);
+                return;
+            }
+            if(m.BladeGleam>0){
+                Wash(tint,.64f*m.BladeGleam);
+                Glint(V.Mix(m.guard,m.tip,.83f),5.8f*m.BladeGleam,pearl);
+                return;
+            }
             V p=m.guard;
             if(clash){
                 float v=M.Sat(u.frame/u.clip.fps/.16f);

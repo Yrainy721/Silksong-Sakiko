@@ -29,6 +29,16 @@ namespace Sakiko.Live {
                     float reach=hit?1:M.Smooth((b.time-.065f-i*.074f)/.61f)*(.74f+.26f*tight);
                     float width=(i<2?2.4f:1.59f)*k*(hit?1+light:1);
                     Fault(hinge,split,reach,g,width,power*light,i<2?tint:Lilac,!compact&&i!=4);
+                    // The native fill can cover the rear cracks. Pick out
+                    // two broken gold seams on the near plane, clear of her.
+                    if(i<2&&!compact&&reach>.45f){
+                        V start=V.Mix(hinge,split,.13f);
+                        V kink=V.Mix(hinge,split,.39f)+Across(dir)*(r*.057f);
+                        V finish=V.Mix(hinge,split,.77f);
+                        float glow=power*light*FrontWeight(start,finish,6*k);
+                        edge.Thread(start,kink,k*1.24f,Gold,glow*.78f);
+                        edge.Thread(kink,finish,k,Ice,glow*M.Smooth((reach-.45f)/.43f));
+                    }
                 }
             }
             if(hit)BreakGlass(b,time,power,axis,k,compact);

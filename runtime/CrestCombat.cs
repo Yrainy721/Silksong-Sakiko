@@ -42,6 +42,7 @@ namespace Sakiko.Live {
             q.wind=6+10*force;q.flare=7+7*force;q.lift=4+5*force;
             q.shift=new V(1,air?-3:3);q.eye=0;q.skew=0;
             q.grip=new V(27,12);q.angle=9;
+            if(u.score.Cut(c)){StrikeFinale(ref q,u);return;}
             if(c.Expansion){FinalStroke(ref q,u,air);return;}
             if(c.NewStyle){Flourish(ref q,u,air);return;}
             float front=25,rear=23;
@@ -275,7 +276,10 @@ namespace Sakiko.Live {
             upperBend=top;
             float fold=1-M.Smooth(((plain-shoulder).Mag-48)/71);
             upperSpan=la*(1-.19f*fold);
-            bool joining=u.clip.SpellPair&&carryOver>0;
+            bool liftOff=u.score.waiting&&u.score.Cut(u.clip);
+            float opening=liftOff?Ramp(u.score.release,0,.045f):1;
+            if(liftOff)upperSpan=M.Mix(20.62f,upperSpan,opening);
+            bool joining=u.clip.ChainCut&&carryOver>0;
             if(joining)upperSpan=M.Mix(upperSpan,entryUpperSpan,carryOver);
             elbow=shoulder+V.Ray(top,upperSpan);
             V toward=plain-elbow;
@@ -283,11 +287,17 @@ namespace Sakiko.Live {
             foreBend=u.clip.MoonCut?MoonForearm(toward.Bearing):
                 toward.Bearing+elbowBias*M.Smooth((distance-44)/67);
             if(joining)foreBend=M.Turn(foreBend,entryFore,carryOver);
+            if(liftOff){
+                // Keep the loaded elbow and glove on frame zero. Straighten
+                // the wrist into the strike without delaying the hit point.
+                foreBend=M.Turn(leadFore,foreBend,opening);
+            }
             // Under the chin both links can point in opposite directions
             // in projection. Shorten the sleeve in depth instead of mirroring
             // the glove or swinging the elbow through the character's face.
             float folded=M.Smooth((Math.Abs(M.Delta(top,foreBend))-117)/55);
             lowerSpan=M.Clamp(distance-36,lb*.44f,lb*(1-.41f*folded));
+            if(liftOff)lowerSpan=M.Mix(19.02f,lowerSpan,opening);
             if(joining)lowerSpan=M.Mix(lowerSpan,entryLowerSpan,carryOver);
             wrist=elbow+V.Ray(foreBend,lowerSpan);
             V steel=actualGoal-wrist;

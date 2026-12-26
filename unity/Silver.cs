@@ -62,6 +62,8 @@ public sealed partial class SakikoMotion {
             if(mode==8){violet=new Color32(255,220,155,255);ice=new Color32(255,255,249,255);}
             if(mode==9){violet=new Color32(202,210,251,255);ice=new Color32(245,253,255,255);}
             if(mode==10){violet=new Color32(126,139,236,255);ice=new Color32(226,253,255,255);}
+            if(mode==12){violet=new Color32(222,166,95,255);ice=new Color32(255,252,231,255);}
+            if(mode==13){violet=new Color32(62,133,204,255);ice=new Color32(183,255,247,255);}
             if(mode==11){violet=new Color32(140,54,116,255);ice=new Color32(255,213,202,255);}
             for(int i=0;i<count;i++){
                 var v=vertices[i];
@@ -123,7 +125,11 @@ public sealed partial class SakikoMotion {
             trailTinted=false;return;
         }
         trailNative=c;
-        c.g*=.94f;c.b*=.80f;
+        if(!artFault&&actor!=null&&actor.VisualInput.score.live&&actor.VisualInput.score.fx){
+            // Preserve the Animator's opacity and sprite so ChargeTick can
+            // still read its cell. Reuse the native slash as the dark base.
+            c.r*=.69f;c.g*=.087f;c.b*=.21f;
+        }else{c.g*=.94f;c.b*=.80f;}
         r.color=c;trailApplied=r.color;trailTinted=true;
     }
     void StopTones(){
@@ -155,7 +161,8 @@ public sealed partial class SakikoMotion {
                 var crest=CrestWeapons.Identify(root);
                 if(crest!=Crest.None){
                     int tone=crest==Crest.Wanderer?9:crest==Crest.Hunter?4:crest==Crest.Beast?5:crest==Crest.Reaper?7:
-                             crest==Crest.Shaman?10:crest==Crest.Witch?11:1;
+                             crest==Crest.Shaman?10:crest==Crest.Witch?11:
+                             crest==Crest.Architect?12:crest==Crest.Seafarer?13:1;
                     BindBlades(group.NormalSlashObject,tone);BindBlades(group.AlternateSlashObject,tone);
                     BindBlades(group.UpSlashObject,tone);BindBlades(group.DownSlashObject,tone);
                     if(tone!=1)BindBlades(group.AltUpSlashObject,tone);

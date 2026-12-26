@@ -63,6 +63,12 @@ namespace Sakiko.Live {
             q.wind=4+9*tuck+6*give;q.flare=8+10*tuck+9*give;
             q.lift=4+7*tuck+10*give;
             float beat=grind?M.Wave(phase):0;
+            // Keep the drill axis fixed. Let the heels and loose fabric
+            // take the motor vibration instead of oscillating the head.
+            float torque=(charged?1.24f:1)*push*(1-exit);
+            q.left.y+=(7+1.7f*beat)*torque;q.right.y-=3*torque;
+            q.lt+=8*torque;q.rt-=6*torque;
+            q.lift+=(6+1.3f*beat)*torque;q.flare+=6*torque;
             thrust=edge.pressure;turnChest=.19f;coverSteel=false;
             reachTwist=6+2*tuck+(charged?1.8f:1.1f)*beat;
             jump.twist=.35f*tuck-.24f*give;

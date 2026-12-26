@@ -58,8 +58,8 @@ namespace Sakiko.Live {
             }
         }
         void GatherSilk(ref V e,ref V h,ref float angle){
-            // Draw the bare fingertips over the glove. Release along two
-            // different arcs to open up the silhouette around the silk.
+            // The glove covers the bare fingers while the arms meet.
+            // Release on separate arcs as the silk unwinds.
             float k=current.gather,t=current.unwind;
             e=V.Mix(e,new V(23-2*t,-12-4*t),k);
             h=V.Mix(h,new V(19+16*t,-26+5*t),k);
@@ -144,8 +144,13 @@ namespace Sakiko.Live {
             q.shift=new V(-4*lockIn-4*hit,(air?2:9)*lockIn+4*hit);
             q.skew=-6*lockIn;q.wind=12*lockIn+13*hit;q.flare+=7*lockIn+6*hit;
             q.lift+=6*hit;q.free=-8*lockIn;
-            Carry(ref q,0,0,12*lockIn);q.angle-=9*lockIn+6*hit;
-            q.armTop-=17*lockIn+6*hit;q.armLow-=25*lockIn+7*hit;
+            // Keep the elbow below the shoulder and bring the basket out
+            // in front of the waist. The point, palm and guard turn together.
+            Carry(ref q,0,0,0);
+            q.raisedGrip=lockIn;
+            q.armTop=M.Mix(q.armTop,85+5*hit,lockIn);
+            q.armLow=M.Mix(q.armLow,21-8*hit,lockIn);
+            q.angle=M.Mix(q.angle,-9-8*hit,lockIn);
             if(!air){
                 q.left=new V(NearSole-16*lockIn,0);q.right=new V(FarSole+12*lockIn,0);
                 q.open=1-.84f*lockIn;

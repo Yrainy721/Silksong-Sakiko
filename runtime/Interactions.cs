@@ -1,5 +1,19 @@
 using System;
 namespace Sakiko.Live {
+    internal sealed partial class Clip {
+        // Keep the native timeline and frame count. Route only the wounded
+        // conversation cells through the same arm, lace and prop path as Talk.
+        Clip ordinaryConversation;
+        internal Clip DialoguePose(){
+            if(kind!=Act.Listen||!name.Contains("Hurt")||
+                !(name.Contains("Talk")||name.Contains("Listen")))return this;
+            if(ordinaryConversation==null){
+                ordinaryConversation=(Clip)MemberwiseClone();
+                ordinaryConversation.kind=Act.Talk;
+            }
+            return ordinaryConversation;
+        }
+    }
     internal sealed partial class Motion {
         // These are body clips. Their phases are supplied by tk2d. The mod
         // creates no item, inventory, dialogue, movement or travel events.
@@ -83,12 +97,16 @@ namespace Sakiko.Live {
             string n=u.clip.name;
             float f=u.frame,t=f/u.clip.Count;
             bool half=n.StartsWith("Look Up Half",StringComparison.Ordinal);
-            bool saying=n=="Talking Standard"||n=="Talking Backward"||n.EndsWith(" Talk",StringComparison.Ordinal);
+            bool saying=n=="Talking Standard"||n=="Talking Backward"||n.EndsWith(" Talk",StringComparison.Ordinal)||
+                n.Contains("Hurt Talk")&&!n.Contains("Turn");
             float turn=M.Smooth((f+.08f)/1.92f);
-            HeadTurn=n=="Turn Head Backward"?turn:n=="Turn Head Forward"?1-turn:
-                n=="Idle Backward"||n=="Talking Backward"?1:0;
+            HeadTurn=n=="Turn Head Backward"||n=="Idle Hurt Talk Turn Backward"?turn:
+                n=="Turn Head Forward"||n=="Idle Hurt Talk Turn Forward"?1-turn:
+                n.EndsWith(" Backward",StringComparison.Ordinal)?1:0;
             // Do not restart the look when a six-cell hold loops.
-            float look=n=="Look Up Talk"?-15:n=="Look Down Talk"?12:half?-7.4f:0;
+            float look=n=="Look Up Talk"||n.Contains(" Up")&&!half?-15:
+                n=="Look Down Talk"||n.Contains(" Down")?12:half?-7.4f:0;
+            if(n.Contains("Windy"))q.wind=11;
             if(n=="Look Up Half")look*=M.Smooth((f+.23f)/1.23f);
             if(n=="Look Up Half End"||n=="Look Up Half End ToIdle")look*=1-M.Smooth(f);
             float turnBeat=Pulse(HeadTurn);
@@ -156,19 +174,26 @@ namespace Sakiko.Live {
                 // Keep the bracing fingers and both boots fixed. Only the
                 // glove swings out into open space opposite the surface.
                 float cast=M.Smooth((f+.25f)/2.34f)*(1-M.Smooth((f-3.1f)/3.9f));
-                q.armTop+=37*cast;q.armLow+=68*cast;q.angle+=42*cast;
-                q.look+=8*cast;q.skew-=4*cast;q.wind-=6*cast;
+                ToolCue((f-2.05f)/3.7f,cast);
+                skill.openThrow=f>=2.05f&&f<4.45f;
+                q.armTop+=29*cast;q.armLow+=57*cast;q.angle+=42*cast;
+                q.look+=9*cast;q.skew-=4*cast;q.wind-=8*cast;
+                q.flare+=5*Pulse((f-2.1f)/4.9f);
                 return;
             }
             if(!air)Poise(ref q);
             // Up-throw is just 8 cells at 40 fps. Lead the release with
             // the bare hand and keep the glove low as a counterweight.
             throwPhase=M.Smooth((f+.28f)/3.16f)*(1-M.Smooth((f-4.36f)/3.52f));
+            ToolCue((f-2.92f)/4.2f,throwPhase);
+            float gaze=M.Smooth((f+.65f)/2.4f)*(1-M.Smooth((f-4.7f)/3.3f));
+            float trail=Pulse((f-2.6f)/5.4f);
             q.free=-19*throwPhase;q.carry=1;
-            q.armTop=118+22*throwPhase;q.armLow=116+15*throwPhase;
-            q.angle=28;q.lean-=10*throwPhase;q.look-=14*throwPhase;
-            q.eye=-throwPhase;q.flare+=4*throwPhase;q.skew+=8*throwPhase;
-            if(!air){q.left.x-=10*throwPhase;q.right.x+=6*throwPhase;}
+            q.armTop=114+17*throwPhase;q.armLow=111+10*throwPhase;
+            q.angle=28;q.lean-=8*throwPhase;q.look-=17*gaze;
+            q.eye=-1.4f*gaze;q.flare+=7*trail;q.wind+=6*trail;q.skew+=6*throwPhase;
+            if(!air){q.left.x-=5*throwPhase;q.right.x+=4*throwPhase;}
+            else{q.left.y+=8*throwPhase;q.right.x+=6*trail;q.rt+=7*trail;}
         }
     }
 }

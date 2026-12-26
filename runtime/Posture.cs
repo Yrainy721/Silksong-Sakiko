@@ -42,7 +42,7 @@ namespace Sakiko.Live {
             float spread=(Point(other)-Point(upper)).Mag;
             Mat axis=source[turnAxis];V rel=axis.Pos-source[headId].Pos;
             float baseTurn=Scale*(axis.a*rel.x+axis.b*rel.y);
-            float yaw=328+.45f*(baseTurn-110);
+            float yaw=328+.45f*(baseTurn-110)+(activity==Act.Rest?feeling.yaw:0);
             float span=17.2f+.45f*(spread-14.5f);
             if(travel>0){
                 e=V.Mix(e,new V(Gait(frame,9),Gait(frame,10)),travel);
@@ -115,10 +115,17 @@ namespace Sakiko.Live {
             // attached and the lids / clipping polygons on their own tracks.
             float focus=.72f+.81f*M.Smooth((gazeTarget-300)/370);
             focus+=1.75f*q.glance;
+            float brow=feeling.intent;
             if((IsRend(clip)||rendHold||PounceLead(clip)||PounceCut(clip))&&q.shut<.48f){
                 float tension=PounceLead(clip)?.74f:attacking?.74f+.26f*thrust:.74f*(1-Ramp(.20f-hold,.044f,.184f));
-                RendBrow(nearBrow,8,tension);RendBrow(farBrow,-8,tension);
+                brow=Math.Max(brow,tension);
                 focus+=.42f*tension;
+            }
+            if(brow>.005f&&order==0){
+                RendBrow(nearBrow,8,brow);RendBrow(farBrow,-8,brow);
+            }
+            if(feeling.gold>.01f&&order==0){
+                FocusEyes(lightNear,feeling.gold);FocusEyes(lightFar,feeling.gold);
             }
             V glance=new V(axis.a,axis.b)*(focus/Scale)+new V(0,q.eye*.92f/Scale);
             LookAhead(irisNear,lightNear,glance);
@@ -227,9 +234,9 @@ namespace Sakiko.Live {
                 h=V.Mix(h,new V(42,-15),q.bend);
                 angle=M.Turn(angle,-19,q.bend);
             }else if(activity==Act.ThrowHigh){
-                e=V.Mix(e,new V(26,-34),throwPhase);
-                h=V.Mix(h,new V(38,-49),throwPhase);
-                angle=M.Turn(angle,-77,throwPhase);
+                e=V.Mix(e,new V(30,-32),throwPhase);
+                h=V.Mix(h,new V(37,-49),throwPhase);
+                angle=M.Turn(angle,-83,throwPhase);
                 if(!init)ease=M.Response(dt,135);
             }
             if(skill.release>0){
@@ -262,12 +269,36 @@ namespace Sakiko.Live {
             lace.Follow(drop+4*tuck,6.8f,dt,init);
         }
 
+        // Hide only the curled fingers behind the glove. Use the solved
+        // glove centre, so breath, bob and the casting tremor move together.
+        void FoldBehindGlove(V top,V c,float upperLength,float lowerLength,
+                             ref V joint,ref V held,ref float roll){
+            float t=skill.foldPalms;
+            if(t<=0)return;
+            Layer glove=data.layers[68],bare=data.layers[18];
+            V goal=apply[(int)Part.Grip].XY((Corner(glove,0)+Corner(glove,2))*.5f);
+            V palm=(Corner(bare,0)+Corner(bare,2))*.5f-c;
+            const float aim=-143;
+            V wristGoal=goal-V.Ray(aim,palm.Mag)+new V(.65f,.45f);
+            // The far forearm comes toward the viewer, so it projects
+            // shorter than a straight side reach. Keep the elbow outside.
+            V bend=wristGoal+V.Ray(61,lowerLength*.73f);
+            V elbowGoal=ProjectArm(top,bend,upperLength);
+            V reach=wristGoal-elbowGoal;
+            float length=Math.Max(.01f,reach.Mag);
+            wristGoal=elbowGoal+reach*(M.Clamp(length,lowerLength*.53f,lowerLength*1.045f)/length);
+            joint=V.Mix(joint,elbowGoal,t);
+            held=V.Mix(held,wristGoal,t);
+            roll=M.Turn(roll,M.Delta(palm.Bearing,aim),t);
+        }
+
         void LiftLace(Mat body,V center,Input u,float dt,bool init){
             V a=Point(other),b=Point(farFore),c=Point(skirtHand),pin=Point(trimId);
             V top=body.XY(a),joint=center+restElbow,held=center+gathered;
             joint=ProjectArm(top,joint,(b-a).Mag);
             held=ProjectArm(joint,held,(c-b).Mag);
             float roll=M.Delta((pin-c).Bearing,pinchAngle);
+            if(FoldedHands)FoldBehindGlove(top,c,(b-a).Mag,(c-b).Mag,ref joint,ref held,ref roll);
             if(HasLyre){
                 // Offset the solved wrist along the actual upright. The same
                 // shift in the prop's socket cancels out at every note.

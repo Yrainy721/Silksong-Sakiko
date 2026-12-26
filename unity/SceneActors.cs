@@ -16,7 +16,8 @@ public sealed partial class SakikoMotion {
         public Picture picture;
         public tk2dSpriteAnimator animation;
         public tk2dSprite body;
-        public bool disabled,owned;
+        public bool disabled,owned,toolBody;
+        public Transform muzzle;
         public SceneView view;
         public CarryLayers carry;
         public void Hide(){
@@ -55,11 +56,14 @@ public sealed partial class SakikoMotion {
         if(heldPlayer!=null){heldPlayer.Dispose();heldPlayer=null;}
         foreach(var s in performers)s.Dispose();
         registered.Clear();bound.Clear();performers.Clear();roomRoots.Clear();tkBuffer.Clear();srBuffer.Clear();
+        toolOwner=null;toolStandIn=null;toolRetry=0;
         ForgetEntry();ResetSearch();
     }
     void RoomLoaded(Scene room,LoadSceneMode mode){refreshRooms=2;}
     void RemoveStandIn(int j){
-        var s=performers[j];s.Dispose();bound.Remove(s.native);performers.RemoveAt(j);
+        var s=performers[j];
+        if(s==toolStandIn){toolStandIn=null;toolRetry=0;}
+        s.Dispose();bound.Remove(s.native);performers.RemoveAt(j);
     }
     void RoomLeft(Scene room){
         registered.Remove(room.handle);
@@ -107,7 +111,38 @@ public sealed partial class SakikoMotion {
         }
         srBuffer.Clear();
     }
+    // The regular throw uses Knight. Other tools switch to an initially
+    // inactive sibling of the effects on the persistent player prefab.
+    // It is outside regular scene root scans. Never bind by Tools Anim
+    // alone: the same library also drives missiles, flashes and fishing line.
+    readonly HashSet<Act> loggedTools=new HashSet<Act>();
+    HeroController toolOwner;
+    StandIn toolStandIn;
+    float toolRetry;
+    void BindToolBody(){
+        if(hero==toolOwner&&toolStandIn!=null&&toolStandIn.native&&toolStandIn.animation)return;
+        if(toolStandIn!=null){
+            int i=performers.IndexOf(toolStandIn);
+            if(i>=0)RemoveStandIn(i);
+            toolStandIn=null;
+        }
+        if(!hero)return;
+        if(hero==toolOwner&&Time.unscaledTime<toolRetry)return;
+        toolOwner=hero;toolRetry=Time.unscaledTime+.4f;
+        Transform child=hero.transform.Find("Tool Effects/Tool Hornet");
+        if(!child)return;
+        var sprite=child.GetComponent<tk2dSprite>();
+        var anim=child.GetComponent<tk2dSpriteAnimator>();
+        var renderer=child.GetComponent<MeshRenderer>();
+        if(!sprite||!anim||!renderer||sprite==source)return;
+        if(!bound.Add(renderer))return;
+        toolStandIn=new StandIn{native=renderer,scene=child.gameObject.scene.handle,
+                                body=sprite,animation=anim,toolBody=true,muzzle=child.parent.Find("Rosary Cannon Point")};
+        performers.Add(toolStandIn);
+        Logger.LogInfo("Tool Hornet bound / "+bank.tools.Count+" body clips");
+    }
     void BindSceneBody(tk2dSpriteAnimator anim){
+        if(anim.name=="Tool Hornet")return;
         var s=anim.Sprite as tk2dSprite;
         if(!s)s=anim.GetComponent<tk2dSprite>();
         if(!s||s==source)return;
@@ -200,7 +235,16 @@ public sealed partial class SakikoMotion {
                 s.body.Collection!=c.frames[i].spriteCollection)return false;
             Clip match;
             if(!s.body.Collection)return false;
-            if(!bank.SceneTrack(c.name,i,n,d.name,s.body.Collection.spriteCollectionName,out match)&&
+            if(s.toolBody){
+                if(s!=toolStandIn||!hero||hero!=toolOwner||!s.body.transform.IsChildOf(hero.transform)||
+                   !bank.tools.TryGetValue(c.name,out match)||!match.Match(i,n,d.name))return false;
+                var state=hero.cState;
+                if(state!=null){
+                    u.air=!state.onGround&&!state.swimming&&!state.wallSliding&&!state.wallClinging&&!state.wallScrambling;
+                    u.hitPush=state.recoilingLeft||state.recoilingRight||state.recoilFrozen;
+                }
+                if(body){var speed=body.linearVelocity;u.vx=speed.x;u.vy=speed.y;}
+            }else if(!bank.SceneTrack(c.name,i,n,d.name,s.body.Collection.spriteCollectionName,out match)&&
                !(bank.hearts.TryGetValue(c.name,out match)&&match.Match(i,n,d.name))&&
                !(s.animation.name=="Hornet Grab Point"&&bank.knight.TryGetValue(c.name,out match)&&
                  match.kind==Act.Hang&&match.Match(i,n,d.name)))return false;
@@ -210,6 +254,11 @@ public sealed partial class SakikoMotion {
             if(!(raw>=0)||float.IsInfinity(raw))return false;
             float frac=ClockIndex(c,(int)raw)==i?raw-(int)raw:0;
             u.clip=match;u.frame=i+frac;size=s.body.scale;dye=s.body.VertexColor;
+            if(s.toolBody&&match.kind==Act.Cannon&&s.muzzle&&Mathf.Abs(size.y)>.001f){
+                // Native point and tool body are siblings. Only sample the launch lane.
+                float y=-64f*s.body.transform.InverseTransformPoint(s.muzzle.position).y/size.y;
+                if(Mathf.Abs(y)<96)u.cannonHeight=y;
+            }
             if(CarryCell.IsRescue(match))size.x=-size.x;
             u.face=s.body.transform.localToWorldMatrix.m00*size.x>0?-1:1;
             if(match.captures!=null){
@@ -227,7 +276,10 @@ public sealed partial class SakikoMotion {
         Material mat=s.drawing&&native&&native.sharedMaterial?native.sharedMaterial:src.sharedMaterial;
         if(!mat||!mat.HasProperty(main))return false;
         if(s.view==null)s.view=new SceneView(bank,src);
-        return s.view.Draw(s,u,mat,sheet,main,size,offset,dye);
+        bool first=s.toolBody&&!s.owned;
+        bool drawn=s.view.Draw(s,u,mat,sheet,main,size,offset,dye);
+        if(first&&drawn&&loggedTools.Add(u.clip.kind))Logger.LogInfo("Tool Hornet active / "+u.clip.name);
+        return drawn;
     }
     void SceneWarning(Exception e){
         if(sceneWarned)return;
@@ -240,7 +292,7 @@ public sealed partial class SakikoMotion {
                 refreshRooms--;
                 for(int i=0;i<SceneManager.sceneCount;i++)FindRoomActors(SceneManager.GetSceneAt(i));
             }
-            FindCombatActors();WatchEntry();
+            BindToolBody();FindCombatActors();WatchEntry();
         }catch(Exception e){SceneWarning(e);}
         for(int j=performers.Count-1;j>=0;j--){
             var s=performers[j];

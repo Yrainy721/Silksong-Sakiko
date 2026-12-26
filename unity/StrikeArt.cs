@@ -23,7 +23,7 @@ public sealed partial class SakikoMotion {
                 return;
             }
             if(strokeArt==null)strokeArt=new StrikeArt();
-            strokeArt.Render(group,set,actor,layer,scale,tint,sheet,main,Time.deltaTime);
+            strokeArt.Render(group,set,hero.crestAttacksFSM,actor,layer,scale,tint,sheet,main,Time.deltaTime);
         }catch(Exception e){
             artFault=true;StopStrokes();
             Logger.LogWarning("Sword accents stopped. Native attack graphics remain active. "+e);
@@ -45,6 +45,7 @@ namespace Sakiko.Live {
                 if(owner==null||owner.error!=null)return;
                 // Never let a presentation error escape into the game's
                 // damage callback and interrupt the rest of its listeners.
+                SakikoMotion.ObserveHit(target);
                 try{owner.Contact(this,target);}
                 catch(Exception ex){owner.error=ex;}
             }
@@ -68,7 +69,8 @@ namespace Sakiko.Live {
         bool SpellBlade {get{return set==Crest.Shaman||set==Crest.Witch;}}
         public static bool Supports(Crest crest){
             return crest==Crest.Wanderer||crest==Crest.Hunter||crest==Crest.Beast||crest==Crest.Rage||
-                   crest==Crest.Reaper||crest==Crest.Shaman||crest==Crest.Witch;
+                   crest==Crest.Reaper||crest==Crest.Shaman||crest==Crest.Witch||
+                   crest==Crest.Architect||crest==Crest.Seafarer;
         }
         void Watch(GameObject origin,int path,bool rage){
             if(!origin)return;
@@ -92,6 +94,16 @@ namespace Sakiko.Live {
             Reset();
             bound=group;root=group.ActiveRoot;set=crest;player=current;
             if(SpellBlade){BindSpellBlades(group);return;}
+            if(set==Crest.Architect){
+                Watch("DownSlash New Charged",14,false);Watch("DownSlash New",13,false);
+                Watch("Dash Stab Charged",15,false);
+                Wash(group.ChargeSlash,1,.90f,.70f);
+            }else if(set==Crest.Seafarer){
+                Watch("Slash Tear",18,false);Watch("AltSlash Tear",19,false);
+                Watch("UpSlash Tear",20,false);Watch("Downstab Tear",21,false);
+                Watch("Dash Attack Tear",22,false);Watch("Downstab",4,false);
+                Watch("Dash Stab",7,false);Wash(group.ChargeSlash,.59f,.94f,1);
+            }
             if(crest==Crest.Beast||crest==Crest.Rage){
                 Watch("Slash Rage",1,true);Watch("AltSlash Rage",2,true);
                 Watch("UpSlash Rage",3,true);Watch("WallSlash Rage",6,true);
@@ -113,8 +125,8 @@ namespace Sakiko.Live {
         }
         void Erase(){
             runCount=0;lastStroke=null;lastFrame=0;
-            ClearSpellMarks();
-            hitCount=0;trail.Hide();sparks.Hide();
+            ClearSpellMarks();ClearPointArt();ResetScore();ResetHarvest();
+            hitCount=0;trail.Hide();sparks.Hide();ClearShards();
         }
         public void Reset(){
             if(bound==null&&hooks.Count==0)return;
@@ -124,13 +136,13 @@ namespace Sakiko.Live {
             bound=null;root=null;player=null;set=Crest.None;Erase();
         }
         public void Dispose(){
-            Reset();trail.Dispose();sparks.Dispose();
+            Reset();trail.Dispose();sparks.Dispose();if(shardInk!=null)shardInk.Dispose();
         }
         static V Room(Vector3 point){return new V(64*point.x,-64*point.y);}
         static V Project(Matrix4x4 transform,V origin,V scale,V p){
             return Room(transform.MultiplyPoint3x4(new Vector3((p.x+origin.x)*scale.x,(p.y+origin.y)*scale.y,0)));
         }
-        public void Render(HeroController.ConfigGroup group,Crest crest,Motion actor,MeshRenderer layer,
+        public void Render(HeroController.ConfigGroup group,Crest crest,PlayMakerFSM attacks,Motion actor,MeshRenderer layer,
                            Vector3 size,Color32 tint,Texture2D page,int main,float dt){
             if(error!=null)throw new InvalidOperationException("Enemy contact",error);
             var tr=layer.transform;
@@ -149,6 +161,10 @@ namespace Sakiko.Live {
                c.kind==Act.Music||c.kind==Act.Chart||actor.BackVisible||tint.a==0){
                 Erase();return;
             }
+            if(PointArt){
+                PointCuts(attacks,u,actor,layer,size,tint,page,main,dt);
+                return;
+            }
             if(SpellBlade){
                 SpellCuts(u,actor,layer,size,tint,page,main,dt);
                 return;
@@ -156,8 +172,28 @@ namespace Sakiko.Live {
             bool swing=c.kind==Act.Attack&&c.route>0&&Supports(c.crest)&&
                        (c.crest==set||c.Feral&&(set==Crest.Beast||set==Crest.Rage))&&
                        !actor.Stowed&&u.circlet<=0;
-            if(!swing&&runCount==0&&hitCount==0){lastStroke=null;return;}
+            bool reaper=set==Crest.Reaper&&u.score.linked;
+            if(reaper&&u.score.orbs!=null)DrawShards(u.score.orbs,layer,tint,page,main);
+            else if(ShardFrame>=0)ClearShards();
+            bool goldFx=reaper&&u.score.arc&&!u.score.Attack;
+            if(!goldFx)goldStroke=0;
+            bool accent=reaper&&!actor.Stowed&&u.circlet<=0&&
+                (u.score.fx&&(u.score.available||u.score.Attack||u.score.guard<.26f)||
+                 goldFx&&(u.score.available||u.score.bonus>0||u.score.contact>0)||
+                 u.score.resonance&&(u.score.pickup<.18f||u.score.fx&&u.score.parry<.15f));
+            if(!swing&&runCount==0&&hitCount==0&&!accent&&!scoreDrawn){lastStroke=null;return;}
             trail.Begin(layer,tint);sparks.Begin(layer,tint);
+            if(goldFx&&(swing||hitCount>0||runCount>0||u.score.contact>0)&&!accent)
+                ScoreMask(actor,tr.localToWorldMatrix,new V(-size.x*actor.TurnWidth/64,-size.y/64),
+                    actor.SkillOffset+new V(actor.WallShift,actor.BodyOffset+actor.Dip));
+            if(accent){
+                DrawScore(u,actor,layer,size,dt);
+                if(u.score.Cut(c)){
+                    lastStroke=null;runCount=hitCount=0;
+                    trail.End(layer,page,main);sparks.End(layer,page,main);
+                    return;
+                }
+            }else if(scoreDrawn)ResetScore();
             if(swing){
                 V scale=new V(-size.x*actor.TurnWidth/64,-size.y/64);
                 V shift=actor.SkillOffset+new V(actor.WallShift,actor.BodyOffset+actor.Dip);
@@ -171,6 +207,7 @@ namespace Sakiko.Live {
                 if(c.kind==Act.Attack||c.kind==Act.Guard||c.kind==Act.Stagger||u.circlet>0)runCount=0;
             }
             if(runCount>1)DrawTrail();
+            if(goldFx&&u.score.contact>0)GoldContact(u.score);
             DrawHits(dt);
             trail.End(layer,page,main);sparks.End(layer,page,main);
         }

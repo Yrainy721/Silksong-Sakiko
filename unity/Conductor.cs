@@ -14,17 +14,19 @@ namespace Sakiko.Live {
         const float Decay=.46f;
         readonly Cue[] beats=new Cue[2];
         Cue cue;
-        int beatCount,phrase;
+        int beatCount,castIndex;
         bool prepared;
         void ResetConductor(){
-            prepared=false;phrase=beatCount=0;
+            prepared=false;beatCount=0;
         }
         void PrepareCue(Input u,bool quick){
             float frame=M.Sat(u.frame/u.clip.Count);
             // The repeat has only two cells. Start with the keys raised.
             float t=M.Sat((quick?.59f+.41f*frame:frame)/.82f);
             if(!prepared||lastBomb!=u.clip.name||t<cue.t-.1f){
-                cue=new Cue{side=u.face<0?-1:1,k=unit,zap=chargedCast,seed=M.Wrap(phrase*.381966f)};
+                // One stable layout per cast, including a quick repeat.
+                castIndex=(castIndex+1)%8191;
+                cue=new Cue{side=u.face<0?-1:1,k=unit,zap=chargedCast,seed=M.Wrap(castIndex*.381966f)};
                 prepared=false;
             }
             // Settle relative to the hero, without following the last tremor
@@ -35,13 +37,20 @@ namespace Sakiko.Live {
             }else cue.at+=center-cue.root;
             cue.root=center;cue.grip=hand;cue.open=palm;cue.t=t;
             prepared=true;
+            V mid=V.Mix(hand,palm,.5f);
+            float space=M.Smooth(((palm-hand).Mag/unit-17)/10);
+            float glow=space*M.Smooth((t-.18f)/.42f);
+            if(bodyPresent&&glow>.01f&&(mid-face).Mag>34*unit){
+                edge.Facet(mid,new V(0,6*unit),4*unit,Ice,Lilac,.8f*glow);
+                edge.Star(mid,unit*(4+3*t),26+33*t,Warm,glow);
+            }
             Conduct(cue,false);
         }
         void DropKeys(){
             // These two tails can overlap on rapid chained casts.
             if(beatCount==beats.Length){beats[0]=beats[1];beatCount=1;}
             cue.t=1;cue.age=0;
-            beats[beatCount++]=cue;phrase++;
+            beats[beatCount++]=cue;
         }
         void PlayBeats(float dt){
             int keep=0;

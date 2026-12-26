@@ -42,7 +42,12 @@ namespace Sakiko.Live {
             q.skew=7*gather+12*flare;q.flare+=13*flare;q.wind+=7*flare;q.lift+=5*accent;
             q.shut=bow?gather:.49f*accent;q.eye=-.6f*gather;
             if(bow){skill.stow=true;Arm(ref q,115+19*gather,114+28*gather,18);}
-            else Arm(ref q,118-63*gather-16*accent,116-143*gather-22*accent,23-73*gather-13*accent);
+            else{
+                // Raise from the elbow, keeping the hand clear of the chin.
+                // Never use the relaxed skirt-side glove on the lifted sword.
+                q.raisedGrip=gather;
+                Arm(ref q,118-51*gather-7*accent,116-135*gather-10*accent,23-72*gather-10*accent);
+            }
             if(rings)Palm(22,-23,37,-32-11*accent,-25-19*accent,gather);
             else q.free=-9*flare+1.6f*wave;
         }
@@ -113,7 +118,8 @@ namespace Sakiko.Live {
             q.shift.x=2*holdPose;q.lean=9*strength+16*kneel+3*pivot;
             q.look=-5*holdPose+1.7f*wave;q.skew=11*pivot-6*strength;
             q.flare=6*pivot+3*holdPose;q.wind=6*strength;q.free=-5*strength;
-            Arm(ref q,118-41*holdPose-35*strength,116-112*holdPose-9*strength,21-37*holdPose+9*strength);
+            q.raisedGrip=strength;
+            Arm(ref q,118-41*holdPose-24*strength,116-112*holdPose+16*strength,21-37*holdPose+6*strength);
             if(talk)Palm(19,-12,32,-23-4*wave,-21+6*wave,holdPose);
         }
     }

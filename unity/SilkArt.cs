@@ -62,8 +62,8 @@ namespace Sakiko.Live {
     internal sealed partial class SilkArt : SilkPlane {
         const string Sphere="Special Attacks/Sphere Ball/Ball";
         const string Needle="Special Attacks/Needle Throw/needle_throw_simple/";
-        readonly StrikeInk far=new StrikeInk(6656,-1,"Sakiko | Silk behind");
-        readonly StrikeInk near=new StrikeInk(6656,1,"Sakiko | Silk in front");
+        readonly StrikeInk far=new StrikeInk(9728,-1,"Sakiko | Silk behind");
+        readonly StrikeInk near=new StrikeInk(9728,1,"Sakiko | Silk in front");
         readonly StrikeInk line=new StrikeInk(1792,-1,"Sakiko | Singing thread");
         readonly StrikeInk sparks=new StrikeInk(1664,1,"Sakiko | Silk contacts");
         Transform root;
@@ -120,7 +120,7 @@ namespace Sakiko.Live {
                 if(under.sharedMaterial!=art.sharedMaterial)under.sharedMaterial=art.sharedMaterial;
                 under.flipX=art.flipX;under.flipY=art.flipY;under.sprite=art.sprite;
                 float a=art.color.a*strength;
-                under.color=zap?new Color(1,.83f,.9f,a):new Color(.78f,.8f,1,a);
+                under.color=zap?new Color(1,.88f,.76f,a):new Color(.60f,.66f,.91f,a);
                 under.enabled=true;
                 Replace(true);
             }
@@ -147,7 +147,7 @@ namespace Sakiko.Live {
         void Clear(){
             plain.Replace(false);charged.Replace(false);TintThread(false);
             far.Hide();near.Hide();line.Hide();sparks.Hide();
-            StopStorm();StopSpear();count=0;live=false;
+            StopStorm();drifting=false;StopSpear();count=0;live=false;
         }
         internal void Reset(){
             if(live||count>0||root!=null)Clear();
@@ -164,7 +164,7 @@ namespace Sakiko.Live {
             if(fault!=null)throw new InvalidOperationException("Silk contact",fault);
             Input u=actor.VisualInput;
             bool active=Skill(u.clip);
-            if(!active&&count==0){
+            if(!active&&count==0&&!drifting&&!haveRoses){
                 if(live)Clear();
                 if(root&&root!=player)Reset();
                 return;
@@ -173,7 +173,7 @@ namespace Sakiko.Live {
             if(root!=player||scene!=room)Bind(player,room);
             V at=Room(player.position);
             if(live&&(at-center).Mag>448)Clear();
-            if(!active&&count==0)return;
+            if(!active&&count==0&&!drifting&&!haveRoses)return;
             center=at;live=true;
             dt=M.Clamp(dt,0,.09f);
             Pose(actor,layer,size);
@@ -185,7 +185,12 @@ namespace Sakiko.Live {
             line.Begin(layer,tint);sparks.Begin(layer,tint);
             bool replace=false;
             if(storm)replace=DrawStorm(actor,u,dt);
-            else StopStorm();
+            else{
+                if(casting&&litStorm&&!spear)ReleaseRoses();
+                if(spear)drifting=false;
+                StopStorm();
+                FallRoses(dt);
+            }
             if(spear){
                 AgeWake(dt);
                 DrawSpear(actor,flight,outNow,u,dt);

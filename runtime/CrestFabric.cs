@@ -20,10 +20,11 @@ namespace Sakiko.Live {
             bool witch=c.Family==Crest.Witch||u.equipped==Crest.Witch;
             bool sea=c.Family==Crest.Seafarer||u.equipped==Crest.Seafarer;
             bool builder=c.Family==Crest.Architect||u.equipped==Crest.Architect;
-            bool first=FirstThree(jump.crest)||clothMotion;
+            bool finale=u.score.linked&&(u.score.load>0||u.score.Cut(c));
+            bool first=FirstThree(jump.crest)||clothMotion||u.score.linked;
             if(init||!(first||beast||shaman||witch||sea||builder)||Special||InRecovery||Interaction(activity)||
                 activity==Act.Water||activity==Act.Seat||activity==Act.Music)fabric=new CrestFabric();
-            bool stroke=c.NewStyle||c.Expansion||clothMotion;
+            bool stroke=c.NewStyle||c.Expansion||clothMotion||finale;
             if(!stroke&&fabric.weight==0)return;
             if(stroke)fabric.weight=1;
             else{

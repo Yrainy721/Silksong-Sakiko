@@ -8,13 +8,17 @@ namespace Sakiko.Live {
         void CombatProp(Motion state,Color32 tint){
             baseColor=tint;
             baseColor.a=(byte)(tint.a*M.Smooth(state.PropSize*2));
-            item=Mat.Map(new V(0,-1),state.GripCentre,state.PropAngle,.62f+.38f*state.PropSize);
-            float k=state.Extension;
+            float k=state.Extension,scale=.62f+.38f*state.PropSize;
+            float angle=state.ToolType==Act.Cannon?state.CannonPitch(Muzzle(k),scale,displayY):state.PropAngle;
+            item=Mat.Map(new V(0,-1),state.GripCentre,angle,scale);
+            // Receiver, socket and kick all share the same solved tool frame.
+            // The hand is streamed immediately afterwards, over the grip.
+            ToolSocket(state,baseColor);
             switch(state.ToolType){
                 case Act.Cannon:
-                    Gun(k);break;
+                    Gun(k,state.ToolLoad);break;
                 case Act.Injector:case Act.Siphon:
-                    Pump(state.ToolType==Act.Siphon,state.Venom,k);break;
+                    Pump(state.ToolType==Act.Siphon,state.Venom,k,state.VisualInput.clip.name=="Extractor Extracting",state.clock);break;
                 case Act.Brew:
                     Strip(outline,14,-7,0,11,0);Strip(blue,11,-6,0,10,0);
                     Strip(outline,9,8,0,20,0);Strip(gold,6,8,0,19,0);
@@ -49,8 +53,11 @@ namespace Sakiko.Live {
                     Jewel(outline,13,6,9,8);Jewel(blue,13,6,6,6);Jewel(light,13,6,3,3);break;
             }
         }
-        void Gun(float kick){
-            float end=51-5*kick;
+        static float Muzzle(float kick){return Barrel(kick)+3;}
+        static float Barrel(float kick){return 51-5*kick;}
+        static float NeedlePoint(bool siphon,float k){return siphon?43+19*k:26-5*k;}
+        void Gun(float kick,float aim){
+            float end=Barrel(kick);
             Strip(outline,11,-20,4,6,0);Strip(shade,7,-18,4,6,0);
             Strip(outline,17,4,0,end,0);Strip(night,13,4,0,end-1,0);
             Strip(blue,3,6,-4,end-2,-4);Strip(silver,1,8,-5,end-4,-5);
@@ -59,13 +66,33 @@ namespace Sakiko.Live {
             Jewel(outline,18,0,10,10);Jewel(gold,18,0,8,8);Jewel(blue,18,0,5,6);
             Jewel(silver,17,-1,2,3);
             Strip(light,1.5f,end-1,-7,end-1,-2);
+            // Stepped casing and gold sight. The charge runs to the muzzle.
+            Strip(shade,5,32,2,end-3,2);
+            Strip(gilt,1.4f,32,1,end-3,1);
+            Strip(gold,2.4f,end-6,-6,end-5,-10);
+            Jewel(light,end-5,-10,1.8f,1.5f);
+            for(int j=0;j<3;j++){
+                float x=33+(end-35)*(j+.5f)/3;
+                Jewel(aim>(j+.5f)/3?pearl:blue,x,-2,1.45f,2.1f);
+            }
+            Jewel(aim>.88f?gilt:iris,18,0,3,4);
+            Jewel(pearl,17,-1,1.4f,2);
+
         }
-        void Pump(bool longForm,bool poison,float k){
-            float end=longForm?31:16,point=end+(longForm?12+19*k:10-5*k);
+        void Pump(bool longForm,bool poison,float k,bool draining,float clock){
+            float end=longForm?31:16,point=NeedlePoint(longForm,k);
             int fluid=poison?0xa0d780:longForm?0xe48d84:0x8ed4e7;
             Strip(outline,4,end,0,point,0);Strip(silver,1.8f,end,0,point,0);
             Strip(outline,12,-9,0,end,0);Strip(night,9,-8,0,end,0);
-            Strip(fluid,6,2,0,end-3,0);Strip(silver,1,3,-2,end-4,-2);
+            float level=longForm?(draining?.86f+.08f*M.Wave(clock*3):.15f+.60f*k):1-.82f*k;
+            float start=M.Mix(end-4,2,level);
+            Strip(fluid,6,start,0,end-3,0);
+            Strip(silver,1,3,-2,end-4,-2);
+            Strip(pearl,1,start,-2,start,2);
+            for(int i=0;i<3;i++){
+                float at=M.Mix(6,end-4,i*.5f);
+                Strip(light,1,at,2,at,4.5f);
+            }
             Strip(gold,3,end-2,-6,end-2,6);Strip(gold,2,5,-6,5,6);
             Strip(outline,4,-15+5*k,0,-8,0);
             Strip(gold,3,-15+5*k,-5,-15+5*k,5);

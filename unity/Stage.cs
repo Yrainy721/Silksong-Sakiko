@@ -5,7 +5,7 @@ namespace Sakiko.Live {
     // One dynamic draw call. Masks use posed polygons so the pupils and highlights
     // cannot spill onto the face. Same solver and UV points as the replay.
     internal sealed partial class Stage {
-        const int Limit=4608;
+        const int Limit=5120;
         Vector3[] pos=new Vector3[Limit],norm=new Vector3[Limit];
         Color32[] color=new Color32[Limit];
         Vector2[] uv=new Vector2[Limit];
@@ -72,7 +72,7 @@ namespace Sakiko.Live {
             if(area>0){tri[ni++]=c;tri[ni++]=b;}
             else{tri[ni++]=b;tri[ni++]=c;}
         }
-        void Masked(Layer layer,Layer mask){
+        void Masked(Layer layer,Layer mask,bool ownAtlas=false){
             V[] poly=mask.xy;float sign=0;
             for(int j=0;j<poly.Length;j++)sign+=V.Cross(poly[j],poly[(j+1)%poly.Length]);
             sign=sign<0?-1:1;
@@ -96,7 +96,9 @@ namespace Sakiko.Live {
                 }
                 if(n<3)continue;
                 int start=np;
-                for(int j=0;j<n;j++)Push(src[j].p,src[j].t);
+                for(int j=0;j<n;j++){
+                    if(ownAtlas)Emit(src[j].p,src[j].t);else Push(src[j].p,src[j].t);
+                }
                 for(int j=1;j<n-1;j++)Triangle(start,start+j,start+j+1);
             }
         }
@@ -177,11 +179,15 @@ namespace Sakiko.Live {
                 cutAtSurface=true;
                 cutHeight=(state.head.y+displayY+capture.stop/capture.scale)*sy;
             }
-            if(pass==Pass.Whole&&capture==null)Resonance(state,tint);
+            bool flint=pass==Pass.Whole&&capture==null&&state.ToolType==Act.Flint&&!away&&!state.Stowed;
+            if(pass==Pass.Whole&&capture==null){
+                Resonance(state,tint);
+                if(!flint&&(state.ToolBeat>=0||state.ToolLoad>0))ToolWake(state,tint);
+            }
             if(state.wings.open>0&&!rearArm)StageWings(state.DisplayWings,tint);
-            var stack=state.stack;bool omit=away||state.Stowed,lyre=state.HasLyre,spread=state.SpreadPalm;
-            bool behind=!omit&&state.BehindLocks&&pass==Pass.Whole&&!hem&&!state.BackVisible;
-            bool underChin=!behind&&!omit&&state.BelowChin&&pass==Pass.Whole;
+            var stack=state.stack;bool omit=away||state.Stowed,lyre=state.HasLyre,spread=state.SpreadPalm&&!state.FoldedHands;
+            bool behind=!flint&&!omit&&state.BehindLocks&&pass==Pass.Whole&&!hem&&!state.BackVisible;
+            bool underChin=!flint&&!behind&&!omit&&state.BelowChin&&pass==Pass.Whole;
             if(behind){
                 if(capture==null)Accents(state,tint);
                 SplitSteel(state.data.layers[116],tint,true);
@@ -211,12 +217,23 @@ namespace Sakiko.Live {
                     if(a.id==110&&state.Mouth>.08f)a=state.data.layers[120];
                     // Reinsert the raised arm in front of the lowered lace.
                     // Both fabric pinching surfaces yield to the matched grasp.
-                    if((lyre||state.Binding||state.HandsBusy||state.ReadingMap)&&(a.id==45||a.id==18||a.id==50||a.id==21))continue;
+                    if((lyre||state.FoldedHands||state.HandsBusy||state.ReadingMap)&&(a.id==45||a.id==18||a.id==50||a.id==21))continue;
                     if(state.OnRing&&(a.id==44||a.id==45||a.id==51||a.id==18||a.id==21||a.id==50))continue;
                     // The high cut passes under the chin. Keep the same
                     // gloved arm and its cuff in front, with no duplicate blade.
                     // Luminous inlays follow the blade's depth, under its steel,
                     // the painted fingers and the raised lip of the basket.
+                    // Flint: body, bare forearm and open fingers, glow, steel, glove.
+                    // Keep the fingers in this pass even when the sword is mirrored.
+                    if(flint&&a.id==116){
+                        if(spread){
+                            Surface(state.data.layers[45],tint);
+                            Surface(state.data.layers[0],tint);
+                            for(int k=7;k<=11;k++)Surface(state.data.layers[k],tint);
+                            Surface(state.data.layers[50],tint);
+                        }
+                        ToolWake(state,tint);
+                    }
                     if(behind&&a.id==116){SplitSteel(a,tint,false);continue;}
                     if(a.id==(underChin?78:116)&&!omit&&pass==Pass.Whole&&capture==null)
                         Accents(state,tint);
@@ -227,10 +244,10 @@ namespace Sakiko.Live {
                     if(a.id==78)FaceVertex=np;
                     if(spread){
                         bool wet=state.Wading;
-                        if(a.id==18||a.id==21||a.id==45||wet&&a.id==50)continue;
+                        if(a.id==18||a.id==21||a.id==45||(wet||flint)&&a.id==50)continue;
                         // At rest beside the hip the cloth hides this hand.
                         // Lay the forearm over the panels, under the bodice.
-                        if(a.id==(wet?55:50)){
+                        if(!flint&&a.id==(wet?55:50)){
                             Surface(state.data.layers[45],tint);
                             Surface(state.data.layers[0],tint);
                             for(int k=7;k<=11;k++)Surface(state.data.layers[k],tint);
@@ -244,7 +261,7 @@ namespace Sakiko.Live {
                         if(a.id==60||a.id==70||a.id==61||a.id==69)continue;
                         if(a.id==68){GuardArt(state,tint,true);continue;}
                     }
-                    if(a.id==68&&state.Wading){
+                    if(a.id==68&&(state.Wading||state.StormHands||state.OpenThrow)){
                         HandVertex=np;
                         // Thumb, palm, little finger through index, in the
                         // original order of the near gloved hand. No sword fist.
@@ -258,18 +275,28 @@ namespace Sakiko.Live {
                     if(a.id==116&&omit){
                         if(state.HandsBusy||state.ReadingMap){
                             HandProp(state,tint);
-                        }else if(state.Binding){
+                        }else if(state.FoldedHands){
                             // Fold both hands in front of the bodice. Leave silk
                             // strands, flashes and their timing to the game.
                             Surface(state.data.layers[45],tint);
-                            Surface(state.data.layers[18],tint);
-                            Surface(state.data.layers[50],tint);
-                            Surface(state.data.layers[21],tint);
+                            if(state.StormHands){
+                                Surface(state.data.layers[0],tint);
+                                for(int k=7;k<=11;k++)Surface(state.data.layers[k],tint);
+                                Surface(state.data.layers[50],tint);
+                            }else{
+                                Surface(state.data.layers[18],tint);
+                                Surface(state.data.layers[50],tint);
+                                Surface(state.data.layers[21],tint);
+                            }
                         }else if(state.Stowed)Props(state,tint);
                         continue;
                     }
                     if(a.mask!=0){
                         ink=new Color32(Mul(a.red,tint.r),Mul(a.green,tint.g),Mul(a.blue,tint.b),Mul(a.alpha,tint.a));
+                        if((a.id==97||a.id==103)&&state.EyeShine>.01f){
+                            float warmth=state.EyeShine;
+                            ink=new Color32(tint.r,Mul(tint.g,(byte)(255-18*warmth)),Mul(tint.b,(byte)(255-116*warmth)),tint.a);
+                        }
                         Masked(a,state.data.layers[a.mask]);continue;
                     }
                     Surface(a,tint);
@@ -280,6 +307,9 @@ namespace Sakiko.Live {
             if(!rearArm&&capture!=null&&!hem)CaptiveFront(state,tint);
             M.Check(ni>0&&(omit?TipVertex<0:TipVertex>=0)&&
                 (hem||faceOnly||(rearArm||pass==Pass.BehindLace?HandVertex<0:HandVertex>TipVertex)),"incomplete mesh");
+            Upload(mesh);
+        }
+        void Upload(Mesh mesh){
             mesh.Clear(true);
             mesh.SetVertices(pos,0,np);mesh.SetUVs(0,uv,0,np);
             mesh.SetColors(color,0,np);mesh.SetNormals(norm,0,np);

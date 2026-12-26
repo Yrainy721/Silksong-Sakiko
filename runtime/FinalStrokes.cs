@@ -29,16 +29,25 @@ namespace Sakiko.Live {
             }else if(c.Family==Crest.Architect)Bore(ref q,u,air,ref front,ref rear);
             else if(c.Family==Crest.Witch)Lash(ref q,u,air,ref front,ref rear);
             else AnchorStroke(ref q,u,air,ref front,ref rear);
+            // Hold the same support under a jab, its hook and the ensuing pull.
+            // The anchor, arm and cloth can still turn above the belt.
+            if(c.crest==Crest.Seafarer&&(c.Hooked||c.Tension||c.Rip)&&!air){
+                front=FarSole+13;rear=6.8f-NearSole;
+            }
             float sample=M.Clamp(3+10*w+3*turnChest,0,39);
             float[] body=counter>.5f?data.combat:data.attack;
             q.lean=M.Clamp(q.lean+.085f*M.Clamp(Sample(body,sample,5,12),-16,16),-27,32);
             q.look=-.71f*q.lean+q.eye*9+.07f*M.Clamp(Sample(body,sample,8,12),-15,15);
             if(!air&&r!=6){
-                float settle=c.Hooked||c.Tension?0:Ramp(u.frame/c.Count,.72f,1)*(1-w);
+                float settle=c.Hooked||c.Tension||c.Rip?0:Ramp(u.frame/c.Count,.72f,1)*(1-w);
                 q.left=new V(-M.Mix(rear,20,settle),0);
                 q.right=new V(M.Mix(front,22,settle),0);
                 q.lt=(r==7||r==8||r==15?16:8)*thrust;
                 q.rt=-3*(1-settle);
+                if(c.crest==Crest.Seafarer&&(c.Hooked||c.Tension||c.Rip)){
+                    q.lt=q.rt=0;q.open=.27f;
+                    q.left.y=q.right.y=-SoleInset;
+                }
             }
         }
         void Bore(ref Style q,Input u,bool air,ref float front,ref float rear){
@@ -68,6 +77,20 @@ namespace Sakiko.Live {
             }
             clothBeat=side*(.69f*drive-.35f*prep-.23f*brake);
             clothLoad=(high?.64f:.35f)*drive+.24f*brake;
+            if(c.PointCut){
+                // The tool thrusts from two distinct heights. Open the elbow
+                // on extension and bend it only after the point has passed.
+                float spring=Accent(t,r==1?2.76f:3.76f,r==1?4.48f:5.48f,7.04f);
+                sleevePitch+=side*(8*prep-6*drive)+7*spring;
+                clothBeat-=.32f*spring;clothLoad+=.19f*spring;
+                if(air){q.left.y+=12*drive;q.right.y-=6*drive;q.lt+=9*drive;}
+            }else if(dash||charged){
+                float press=powered?1.34f:1;
+                q.lean+=6*press*w;q.shift.x+=4*press*w;
+                q.free-=2*w;q.wind+=8*press*w;q.flare+=6*w;
+                sleevePitch-=7*press*w;
+                clothBeat+=.23f*press*w;clothLoad+=.33f*press*w;
+            }
         }
         void Lash(ref Style q,Input u,bool air,ref float front,ref float rear){
             Clip c=u.clip;
@@ -131,12 +154,12 @@ namespace Sakiko.Live {
             bool high=r==3||r==20,low=r==4||r==21,dash=r==7||r==22;
             bool catchLine=c.Hooked||c.Tension,rip=c.Rip,art=r==9;
             float sign=r==2||r==18?-1:1;
-            float brace=catchLine?(c.Tension?1:.45f+.55f*Ramp(v,0,.7f)):
+            float brace=catchLine?(c.Tension?1:.28f+.72f*Ramp(v,0,.62f)):
                 rip?1-Ramp(t,.33f,2.63f):0;
             float pull=rip?Accent(t,.33f,2.57f,5.5f):0;
             float coast=rip?Accent(t,2.47f,4.21f,6.8f):0;
             float gather=catchLine||rip||dash||low?0:Accent(t,-.31f,art?1.43f:1.8f,art?4:3.59f);
-            float thrusting=(rip||catchLine)?0:w;
+            float thrusting=rip?0:catchLine?(c.Tension?0:1-Ramp(v,0,.53f)):w;
             float heel=dash?thrusting:0;
             thrust=w;turnChest=M.Sat(.54f*gather+.81f*pull+.32f*coast);
             q.shift=new V(1-6*gather+9*thrusting+6*heel-5*brace-11*pull+3*coast,
@@ -165,6 +188,27 @@ namespace Sakiko.Live {
             }
             clothBeat=sign*(.77f*thrusting-.35f*gather-.16f*brace-.92f*pull+.52f*coast);
             clothLoad=.58f*thrusting+.26f*brace+.71f*pull+.46f*coast;
+            if(catchLine||rip){
+                // Elbow absorbs the hook, hips stay planted. The skirt and
+                // hair follow the release a little later than the wrist.
+                float snap=rip?Accent(t,.22f,1.71f,3.93f):0;
+                q.shift.x+=3*brace-3*snap;q.skew+=sign*(7*brace-10*snap);
+                q.lean+=high?4*snap:low?-4*snap:-5*snap;
+                sleevePitch+=6*brace+13*snap;
+                q.lift+=4*brace+8*snap;q.flare+=6*snap+3*coast;
+                clothBeat+=sign*(.16f*brace-.45f*snap+.25f*coast);
+                clothLoad+=.28f*snap;
+                if(air){
+                    q.left.y+=11*brace-5*snap;q.right.y+=14*snap;
+                    q.lt+=10*brace;q.rt-=11*snap;
+                }
+            }else if(c.PointCut){
+                sleevePitch+=sign*(9*gather-7*w);
+                if(air){q.left.y+=10*w;q.right.y-=7*w;q.rt-=12*w;}
+            }else if(low||dash){
+                q.lean+=(low?9:6)*w;q.lift+=8*w;q.wind+=7*w;
+                if(air){q.left.y+=14*w;q.right.x+=9*w;q.rt-=13*w;}
+            }
         }
     }
 }

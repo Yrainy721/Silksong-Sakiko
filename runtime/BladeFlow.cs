@@ -20,7 +20,8 @@ namespace Sakiko.Live {
             // Select the side once. Re-evaluating it on every display
             // tick could flip the bend halfway through a fast crossing.
             Stroke sample=new Stroke{tick=mid};
-            if(c.MoonCut)MoonArc.Guide(c,new Reach(),ref sample,!grounded);
+            if(c.PointCut)sample=c.curve.Sample(c,0,new Reach{timed=true,time=mid});
+            else if(c.MoonCut)MoonArc.Guide(c,new Reach(),ref sample,!grounded);
             else BriarArc.Guide(c,new Reach(),ref sample);
             V line=sample.point-entryPoint;
             float span=line.Mag;
@@ -45,7 +46,7 @@ namespace Sakiko.Live {
             Clip c=u.clip;
             if(c.Classic){linkPair=false;pairGap=1;carryOver=0;return;}
             bool rend=IsRend(c);
-            bool pair=Basic(c)||rend||c.SpellPair;
+            bool pair=Basic(c)||rend||c.ChainCut;
             carryOver=0;
             if(!pair){
                 bool open=c.kind==Act.Rest||c.kind==Act.Air||c.kind==Act.Recovery||
@@ -56,20 +57,20 @@ namespace Sakiko.Live {
             // Rage can start between two cuts without changing the arm.
             Crest family=rend?Crest.Beast:c.Family;
             float tick=c.dagger?u.BladeFrame:edge.tick;
-            float lead=c.MoonCut?1.32f:c.BriarCut?1.4f:rend?.61f:c.crest==Crest.Reaper?1.34f:c.dagger?.76f:.78f;
+            float lead=c.PointCut?(c.crest==Crest.Seafarer?1.81f:c.route==1?.78f:1.41f):c.MoonCut?1.32f:c.BriarCut?1.4f:rend?.61f:c.crest==Crest.Reaper?1.34f:c.dagger?.76f:.78f;
             if(init||before.clip!=c||u.frame+.5f<before.frame){
                 bool across=!init&&u.face*before.face>0&&previousFamily==family&&
-                    pairGap<PairInterval&&(rend||c.SpellPair||previousCut!=c.route);
+                    pairGap<PairInterval&&(rend||c.ChainCut||previousCut!=c.route);
                 linkPair=across;entryBend=upperBend;
-                if(c.SpellPair&&across){
+                if(c.ChainCut&&across){
                     entryPoint=tip;entryArc=JoinBend(c,.5f*lead);entryFore=foreBend;entryAngle=blade;
                     entryUpperSpan=upperSpan;entryLowerSpan=lowerSpan;
-                    entryGrip=before.clip.SpellPair?foldArm:CarryWeight;
+                    entryGrip=before.clip.ChainCut?foldArm:CarryWeight;
                 }
             }
             if(linkPair){
-                carryOver=(c.SpellPair?1:rend?.84f:c.crest==Crest.Reaper?.72f:.56f)*(1-Ramp(tick,0,lead));
-                if(c.SpellPair&&carryOver>0){
+                carryOver=(c.ChainCut?1:rend?.84f:c.crest==Crest.Reaper?.72f:.56f)*(1-Ramp(tick,0,lead));
+                if(c.ChainCut&&carryOver>0){
                     // Connect directly from the last displayed point, even
                     // if the other swing was cancelled during its follow.
                     edge.plain=ConnectTip(edge.plain);
@@ -142,7 +143,7 @@ namespace Sakiko.Live {
             if(strikeImpact.playing)AfterHit(ref q,u);
             else if(full)PairBody(ref q,u);
             else if(pair&&!c.Classic)PairArm(u);
-            else if(c.SpellPair||PounceCut(c)){
+            else if(c.ChainCut||PounceCut(c)){
                 // Fold only after the launch rim / pounce contact. The low
                 // slash comes home before the high return crosses the crown.
                 float t=edge.tick;
@@ -150,6 +151,13 @@ namespace Sakiko.Live {
                     relax=Ramp(t,4.87f,9.23f);
                     foldArm=Ramp(t,c.route==2?6.43f:4.95f,9.26f);
                     if(!linkPair)foldArm+=1-Ramp(t,0,c.route==2?.60f:.46f);
+                }else if(c.PointCut){
+                    bool sea=c.crest==Crest.Seafarer;
+                    float release=sea?4.61f:c.route==1?4.58f:5.57f;
+                    float end=sea?5.98f:7.06f;
+                    relax=Ramp(t,release,end);
+                    foldArm=Ramp(t,release+.31f,end);
+                    if(!linkPair)foldArm+=1-Ramp(t,0,sea?.95f:c.route==1?.41f:.76f);
                 }else if(c.BriarCut){
                     relax=Ramp(t,5.62f,7.86f);
                     foldArm=Ramp(t,6.55f,7.90f);
@@ -163,7 +171,7 @@ namespace Sakiko.Live {
                     relaxed=new Style();
                     Carry(ref relaxed,0,0,0);
                 }
-                if(c.SpellPair&&carryOver>0&&entryGrip>0){
+                if(c.ChainCut&&carryOver>0&&entryGrip>0){
                     // Carry the actual grip through the dark cells too. A rapid
                     // cancel can arrive while the wrist is only half relaxed.
                     relaxed.armTop=entryBend;relaxed.armLow=entryFore;
@@ -211,6 +219,8 @@ namespace Sakiko.Live {
             if(!started)return false;
             if(before.clip.DaggerDown||ClosingDown)
                 return Math.Abs(tip.x-head.x)<71&&tip.y<head.y+24&&tip.y<guard.y-8;
+            if(before.score.Cut(before.clip)||before.clip.Family==Crest.Seafarer||before.clip.Family==Crest.Architect)
+                return tip.y<head.y+24&&tip.x<head.x+63&&tip.y<guard.y-9;
             if(IsRend(before.clip)||before.clip.BriarCut||before.clip.crest==Crest.Shaman&&MoonArc.Sweep(before.clip.route))
                 return tip.y<head.y+27&&tip.x<head.x+64&&tip.y<guard.y-9;
             if(!Basic(before.clip)||before.clip.Classic||before.clip.crest==Crest.Reaper)return false;

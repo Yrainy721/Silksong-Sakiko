@@ -141,7 +141,7 @@ namespace Sakiko.Live {
             bool loop=name=="Silk Bomb Loop";
             if(!cast&&seek<=0&&beatCount==0&&activeRunes==0)return false;
             if(cast){
-                if(!casting){scan=templateWait=0;phrase=0;}
+                if(!casting){scan=templateWait=0;}
                 if(!casting||name!=lastBomb){
                     var fsm=owner.silkSpecialFSM;
                     var zap=fsm&&fsm.FsmVariables!=null?fsm.FsmVariables.FindFsmBool("Zap Imbuement"):null;

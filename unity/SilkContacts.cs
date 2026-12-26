@@ -15,10 +15,12 @@ namespace Sakiko.Live {
         // These are observations, never collision or damage callbacks we
         // initiate. An error here must not affect other game listeners.
         void StormHit(GameObject target){
+            if(casting&&sphereDamage)SakikoMotion.ObserveHit(target);
             try{if(casting&&sphereDamage)Mark(target,true);}
             catch(Exception e){fault=e;}
         }
         void SpearHit(GameObject target){
+            if(throwing&&spearDamage)SakikoMotion.ObserveHit(target);
             try{if(throwing&&spearDamage)Mark(target,false);}
             catch(Exception e){fault=e;}
         }
@@ -54,14 +56,16 @@ namespace Sakiko.Live {
             // A second sweep should leave enough room to see the enemy.
             // Keep repeated hits short and shear them off along a tangent.
             V cut=Axis(along+radial*.36f);
-            sparks.Facet(at,cut*(unit*(29-13*t)),(4.8f-3*t)*unit,Ice,Lilac,fade*.94f);
-            sparks.Star(at,(16-11*t)*unit,cut.Bearing,Gold,fade);
+            float snap=fade*(1-M.Smooth(t/.56f));
+            sparks.Facet(at,cut*(unit*(35-15*t)),(7-4*t)*unit,Ice,Champagne,fade);
+            sparks.Facet(at,radial*(unit*(12+14*spread)),unit*2.1f,Gold,Wine,snap);
+            sparks.Star(at,(21-15*t)*unit,cut.Bearing,Gold,fade);
             for(int i=0;i<5;i++){
                 float seed=M.Wrap(i*.618f+.16f);
                 V dir=Axis(along*(i%2==0?1:-1)+radial*(seed*1.6f-.36f));
                 V pos=at+dir*((5+spread*(17+seed*25))*unit);
                 sparks.Facet(pos,dir*((4+6*seed)*(1-.66f*t)*unit),unit*(2+seed),
-                             i==1?Gold:Ice,i==3?Gold:Lilac,fade*FaceClear(pos));
+                             i==1?Gold:Ice,i==3?Wine:Champagne,fade*FaceClear(pos));
             }
         }
         void PierceContact(Contact b,float t,float fade,float spread){

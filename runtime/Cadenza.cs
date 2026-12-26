@@ -2,7 +2,7 @@ namespace Sakiko.Live {
     internal sealed partial class Motion {
         // A separate clock survives a loop of the six-cell Idle. Only the
         // controllable hero can start a phrase. Shared room actors cannot.
-        const float QuietWait=4.5f, QuietCycle=24f;
+        const float QuietWait=4.5f;
         const float FirstTap=1.315f, SecondTap=2.035f, NoteLife=.63f;
         float quietTime;
         internal float NoteProgress {get;private set;}
@@ -10,7 +10,7 @@ namespace Sakiko.Live {
         internal bool LastBeat {get;private set;}
 
         void EndRest(){
-            quietTime=0;NoteProgress=0;LastBeat=false;
+            quietTime=0;NoteProgress=0;LastBeat=false;ResetRecital();
         }
         static float Envelope(float t,float start,float high,float release,float end){
             return M.Smooth((t-start)/(high-start))*M.Smooth((end-t)/(end-release));
@@ -27,16 +27,27 @@ namespace Sakiko.Live {
                 }
                 EndRest();return;
             }
-            quietTime+=dt;
-            if(quietTime>=QuietCycle)quietTime-=QuietCycle;
-            float t=quietTime-QuietWait;
-            if(t<0)return;
-            if(t>=12){
-                if(t<14.58f)Curtsey(ref q,t-12);
-                return;
+            if(u.rehearsal>0){
+                if(u.rehearsal>=phraseLengths.Length){EndRest();return;}
+                if(u.replayStart){
+                    phrase=(IdleAct)u.rehearsal;phraseTime=0;quietTime=QuietWait;
+                }else if(phrase==IdleAct.None)return;
+                else phraseTime+=dt;
+                if(phraseTime>=phraseLengths[(int)phrase]){EndRest();return;}
+            }else{
+                quietTime+=dt;
+                if(!ScheduleRest(dt))return;
             }
-            if(t>=3.42f)return;
-
+            float t=phraseTime;
+            switch(phrase){
+                case IdleAct.Blade:StudyBlade(ref q,t,u.score);return;
+                case IdleAct.Sky:LookSky(ref q,t);return;
+                case IdleAct.Listen:return;
+                case IdleAct.Sleep:NodOff(ref q,t);return;
+                case IdleAct.Bow:Curtsey(ref q,t);return;
+                case IdleAct.Conduct:break;
+                default:return;
+            }
             // Hear the pickup, raise the point, then count two soft beats.
             // The elbow opens first. The wrist answers a little later and
             // the tip decelerates below the eyes before each rebound.
@@ -80,7 +91,8 @@ namespace Sakiko.Live {
         void PlaceBeat(){
             // Capture the solved tip once per beat. The note drifts from the
             // contact point instead of being dragged back up by the sword.
-            float t=quietTime-QuietWait;
+            if(phrase!=IdleAct.Conduct){NoteProgress=0;return;}
+            float t=phraseTime;
             bool last=t>=SecondTap;
             float age=t-(last?SecondTap:FirstTap);
             if(age<0||age>=NoteLife){NoteProgress=0;return;}

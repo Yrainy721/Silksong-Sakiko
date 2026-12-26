@@ -22,6 +22,7 @@ namespace Sakiko.Live {
             // change a response, or let our code interrupt other listeners.
             void Hit(GameObject target){
                 if(parent==null||parent.fault!=null||!sensor)return;
+                SakikoMotion.ObserveHit(target);
                 try{parent.Contact(kind,target);}
                 catch(Exception e){parent.fault=e;}
             }

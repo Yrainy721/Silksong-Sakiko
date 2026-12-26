@@ -5,7 +5,7 @@ namespace Sakiko.Live {
         Crest plantedCrest;
         float plantedWeight;
         float QuickPlant {get{return plantedCrest==Crest.Reaper?0:plantedWeight;}}
-        float SpellPlant {get{return plantedCrest==Crest.Shaman||plantedCrest==Crest.Witch?plantedWeight:0;}}
+        float SpellPlant {get{return plantedCrest==Crest.Shaman||plantedCrest==Crest.Witch||plantedCrest==Crest.Architect||plantedCrest==Crest.Seafarer?plantedWeight:0;}}
 
         // Angles above the belt are independent of the pelvis and of the
         // shoulder frame used to solve the rapier. Positive Y points down.
@@ -25,7 +25,14 @@ namespace Sakiko.Live {
             if(attacking){
                 bool first=u.clip.route==1;
                 float t=quick?u.BladeFrame:edge.tick;
-                if(u.clip.SpellPair){
+                if(u.clip.PointCut){
+                    bool sea=u.clip.crest==Crest.Seafarer;
+                    float strike=sea?3.38f:first?1.43f:2.48f;
+                    float reach=Accent(t,strike-(sea?1.68f:1.1f),strike,sea?5.47f:strike+3);
+                    float recoil=Accent(t,strike+.42f,sea?5.04f:strike+2.37f,sea?6:7.12f);
+                    press=(sea?5.2f:4.6f)*reach-1.45f*recoil;
+                    drop=(first?1:-1)*(2.6f*reach-1.8f*recoil);
+                }else if(u.clip.SpellPair){
                     // The moving wave and both lashes have different clocks.
                     // Load the sword shoulder once, carry the chest through
                     // the rim, then let it unwind across a short combo gap.
@@ -80,7 +87,7 @@ namespace Sakiko.Live {
 
         void PlantCuts(ref Style q,Input u,bool turn){
             Clip c=u.clip;
-            bool cut=grounded&&!c.Earlier&&(Basic(c)||c.SpellPair);
+            bool cut=grounded&&!c.Earlier&&(Basic(c)||c.ChainCut);
             if(cut){
                 // FlipFeet has already reflected the local X coordinates.
                 // Swap the supporting roles on a direct reverse cut so the
@@ -200,6 +207,20 @@ namespace Sakiko.Live {
         // chin. A blade returning behind the head never drags the eyes back.
         void LookUpCut(ref Style q,Input u){
             Clip c=u.clip;
+            if(c.Family==Crest.Seafarer||c.Family==Crest.Architect){
+                // The drill already rotates the entire rig, including the neck.
+                if(DrillAction(c))return;
+                bool up=c.route==3||c.route==20;
+                if(!up&&c.route!=4&&c.route!=21&&c.name!="Downstab Antic")return;
+                float v=M.Sat(u.frame/c.Count);
+                bool held=c.Hooked||c.Tension||c.name=="Downstab Antic";
+                float load=c.Hooked||c.Rip||c.route==4?1:Ramp(v,-.04f,.33f);
+                float close=held?1:1-Ramp(v,c.Rip?.28f:.70f,.99f);
+                q.eye=M.Mix(q.eye,up?-1.52f:1.38f,M.Sat(load*1.55f)*close);
+                float aim=up?(c.Family==Crest.Architect?-32:-35):34;
+                q.look=M.Mix(q.look,M.Clamp(aim-q.lean,-36,35),load*close);
+                return;
+            }
             if(c.Feral&&c.kind==Act.Attack&&c.route==3){
                 // Spot the target during the crouch, then lift with the upswing.
                 float f=edge.tick;

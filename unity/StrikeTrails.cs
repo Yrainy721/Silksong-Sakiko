@@ -38,10 +38,13 @@ namespace Sakiko.Live {
                 runCount=0;travel=0;
                 quick=c.crest==Crest.Wanderer;hunt=c.crest==Crest.Hunter;moon=c.crest==Crest.Reaper;
                 rage=frenzy;wheel=spin;path=c.route;charge=path==9;
+                goldStroke=0;
                 life=quick?(charge?.087f:.069f):wheel?.058f:moon?(charge?.163f:.139f):hunt?.088f:rage?.086f:.076f;
+                if(PointArt)life=set==Crest.Architect?.069f:charge||path>=18?.128f:.089f;
                 if(SpellBlade)life=set==Crest.Shaman?.064f:charge||path==16?.129f:.104f;
             }
             face=u.face;lastStroke=c;lastFrame=u.frame;
+            if(moon&&u.score.arc&&!u.score.Attack)GoldSwing(u,guard,tip,ref pressure);
             AgeTrail(dt);
             float power=M.Smooth((pressure-.045f)/.66f);
             if(power<.012f||(tip-guard).Mag<26)return;
@@ -95,11 +98,13 @@ namespace Sakiko.Live {
             float alpha=power*M.Smooth(alive)*(quick?.79f:wheel?.52f:moon?.83f:.91f);
             V inward=Unit(guard-tip);
             float width=quick?10.5f:moon?31:hunt?14:rage?26:21;
+            if(moon&&goldStroke!=0)width=goldStroke==4?52:goldStroke==3?49:goldStroke==2?36:44;
             if(charge)width*=1.19f;
             if(wheel)width*=.58f;
             width=Math.Min(width,(tip-guard).Mag*.33f);
             width*=(.28f+.72f*power)*(.34f+.66f*alive);
-            if(!quick&&!moon&&!hunt){
+            if(PointArt)width*=set==Crest.Architect?.58f:.82f;
+            else if(!quick&&!moon&&!hunt){
                 // Broken inner edge, smooth outer reach. Vary by distance
                 // instead of a fresh random value on each LateUpdate.
                 float tooth=M.Wrap(distance/43);
@@ -141,6 +146,8 @@ namespace Sakiko.Live {
             else Seam(a,b,.63f,.72f,pearl,champagne,.61f,.21f);
         }
         void DrawSection(Edge a,Edge b){
+            if(moon&&goldStroke!=0){HarvestSeam(a,b);return;}
+            if(PointArt){PointSeam(a,b);return;}
             if(quick){
                 // Narrow, continuous point with a champagne inlay. Keep the
                 // return stroke separate even during a rapid double cut.

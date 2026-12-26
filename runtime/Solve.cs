@@ -32,6 +32,7 @@ namespace Sakiko.Live {
                     eyeBones.Add(i);
             }
             awake=eyeBones.ToArray();
+            lids=eyeBones.FindAll(k=>data.names[k].Contains("Eyelid_U")).ToArray();
             nodes=new Node[pose.Length];
             followMap=new Mat[pose.Length];
             for(int i=0;i<nodes.Length;i++){
@@ -137,6 +138,16 @@ namespace Sakiko.Live {
             mid=V.Mix(mid,relaxed,open);
             V hinged=mid;
             mid=ProjectKnee(mid,u,w,waist);
+            if(current.guardPlant>0){
+                // The near leg trails with the heel raised. On the far side
+                // take the knee over the ankle instead of stretching the shin
+                // sideways out of the skirt. Boot and hip sockets stay fixed.
+                float planted=current.guardPlant*(1-M.Smooth(foot.y/6));
+                float x=near?M.Mix(u.x,w.x,.39f)+3.5f:Math.Min(w.x+1.3f,waist.x+24.5f);
+                float y=M.Mix(u.y,w.y,near?.49f:.455f);
+                V bent=ProjectKnee(new V(x,y),u,w,waist);
+                mid=V.Mix(mid,bent,planted);
+            }
             if(near&&current.pounce>0){
                 // A horizontal trailing shin is outside the standing skirt
                 // constraint. Preserve the two-link bend, not a forced kink
@@ -192,6 +203,11 @@ namespace Sakiko.Live {
             float baseAngle=(p-Corner(glove,1)).Bearing;
             float flex=M.Clamp(M.Delta(foreBend,baseAngle+tilt),-21f,19f);
             float down=foreBend+M.Mix(flex,-44.14f,amount);
+            // Close the fingers around the combat hilt during the draw.
+            // At lock the hand and rapier share the very same rigid map.
+            float locked=Math.Max(Ramp(current.harvestDraw,0,.76f),current.raisedGrip);
+            down=M.Turn(down,baseAngle+tilt,locked);
+            amount*=1-locked;
             Mat palm=Mat.Map(oldHand,wrist,M.Delta(baseAngle,down),1);
             apply[(int)Part.Grip]=palm;
             V a=Corner(trim,0),c=(a+Corner(trim,2))*.5f;
@@ -224,6 +240,7 @@ namespace Sakiko.Live {
             if(relax>0)twistGoal*=1-relax;
             if(orbit>0)twistGoal=orbit*(4+9*current.ringSide);
             if(u.clip.kind==Act.Guard)twistGoal=4;
+            if(current.harvestDraw>0)twistGoal=-6*current.harvestDraw;
             twist=M.Mix(twist,twistGoal,init?1:M.Response(dt,attacking?(path==3?160:70):hold>0?25:36));
             shoulder=upperBody.XY(oldShoulder)+new V(twist,twist*.16f);
             if(attacking||ClosingDown){
@@ -239,7 +256,7 @@ namespace Sakiko.Live {
                 }else if(Plunge(u.clip)||pitch!=0)DiveArm(u,init,dt,la,lb);
                 else FenceArm(u,init,dt,la,lb);
                 if(foldArm>0){RelaxArm(original);low=foldArm;}
-            }else if(Interaction(u.clip.kind)||u.clip.kind==Act.Water||((Special||InRecovery)&&Stowed)){
+            }else if(Binding||Interaction(u.clip.kind)||u.clip.kind==Act.Water||((Special||InRecovery)&&Stowed)){
                 // The rapier is stowed. Resolve the sleeve and glove without
                 // forcing their joint angles into the sword's guard limits.
                 blade=current.angle;low=1;lengthMemory=original;
@@ -310,7 +327,7 @@ namespace Sakiko.Live {
             float tilt=M.Delta(natural.Bearing,blade);
             float cuffAngle=M.Delta((oldHand-oldElbow).Bearing,(wrist-elbow).Bearing);
             Mat cuff=Mat.Map(oldHand,wrist,cuffAngle,1f),weapon;
-            if(low>0)weapon=GripPose(oldHand,tilt,low,cuff);
+            if(low>0&&current.harvestDraw<.76f&&current.raisedGrip<.999f)weapon=GripPose(oldHand,tilt,low,cuff);
             else{
                 weapon=Mat.Map(oldHand,wrist,tilt,1);
                 apply[(int)Part.Grip]=weapon;
@@ -349,9 +366,11 @@ namespace Sakiko.Live {
             Trunk(w,out pelvis,out body,out center);
             Mat baseBody=body;
             FollowGroundCut(u,dt,init);
-            if(stroke.chest!=0)body=body.Then(Mat.Rotate(center,stroke.chest));
+            float chestTurn=stroke.chest+recoilCloth.ribs;
+            if(chestTurn!=0)body=body.Then(Mat.Rotate(center,chestTurn));
+            body.y+=recoilCloth.drop;
             V neck=Point(headId);
-            Mat face=Mat.Map(neck,body.XY(neck),q.lean+q.look+stroke.Chin,1);
+            Mat face=Mat.Map(neck,body.XY(neck),q.lean+q.look+stroke.Chin+recoilCloth.chin,1);
             apply[(int)Part.Root]=pelvis;
             apply[(int)Part.Chest]=body;
             apply[(int)Part.Face]=face;
@@ -361,7 +380,7 @@ namespace Sakiko.Live {
             if(Painted!=null)PlaceGuard(body);
             else{
                 DriveHand(u,init,dt,baseBody);
-                if(stroke.chest!=0||stroke.shoulder!=0)FollowCutShoulder(baseBody,body);
+                if(chestTurn!=0||stroke.shoulder!=0||recoilCloth.drop!=0)FollowCutShoulder(baseBody,body);
             }
             LiftLace(body,center,u,dt,init);
             V collar=body.XY(w+new V(0,-20));
@@ -415,8 +434,9 @@ namespace Sakiko.Live {
                     lip.xy[i]=mid+d*.84f-axis*((d.x*axis.x+d.y*axis.y)*(.66f-.47f*Mouth));
                 }
             }
-            if(Wading){
-                WadingHand(true);WadingHand(false);
+            if(OpenThrow)OpenHandMesh(true);
+            if(Wading||StormHands){
+                OpenHandMesh(true);OpenHandMesh(false);
             }else if(SpreadPalm){
                 data.layers[0].Skin(pose,new V());
                 for(int k=7;k<=11;k++)data.layers[k].Skin(pose,new V());

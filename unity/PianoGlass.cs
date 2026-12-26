@@ -3,43 +3,57 @@ using System;
 namespace Sakiko.Live {
     internal sealed partial class OvertureArts {
         const int Ebony=0x241e42,Indigo=0x594e93,Ivory=0xfff7eb,Brass=0xd9a46b;
-        // Seven naturals, with the two and three accidentals set back and
-        // raised above the whites. Both rows share the same vanishing line.
+        // A broken keyboard suspended around a clear centre. Layout uses
+        // the saved cue, never from Unity's gameplay random stream.
+        static float Scatter(float seed,float index){
+            return M.Wrap(M.Wave(seed+index*.1731f)*1543.87f);
+        }
         void Piano(Cue c,bool down){
             for(int row=0;row<2;row++){
                 bool black=row==1;
                 for(int i=0;i<7;i++){
                     if(black&&(i==2||i==6))continue;
                     float u=i+(black?.5f:0);
-                    float seed=M.Wrap(c.seed+i*.618034f);
-                    float rise=M.Smooth((c.t-.048f*u)/.59f);
+                    // Twelve independent keys, six on each flank. Shuffle
+                    // the slots once per cast, including the short recast.
+                    int id=black?7+i-(i>2?1:0):i;
+                    int slot=(id*5+(int)(12*Scatter(c.seed,41)))%12;
+                    float side=slot<6?-1:1;
+                    int lane=slot%6;
+                    float seed=Scatter(c.seed,id+20);
+                    float a=Scatter(c.seed,id),b=Scatter(c.seed,id+53);
+                    float g=Scatter(c.seed,id+77);
+                    float rise=M.Smooth((c.t-.22f*b-.095f*seed)/.55f);
                     if(rise<.006f)continue;
-                    float depth=1-.052f*u;
-                    float x=83+u*(25-.65f*u)+(i>2?10:0);
-                    float y=14-(x-83)*.358f-(i>2?5:0);
+                    float depth=.51f+.43f*g;
+                    float x=side*(125+81*(lane%2)+44*(a-.5f));
+                    float y=-133+lane*49+42*(b-.5f)+side*14;
                     float gap=1-rise;
                     float press=0,flight=0,alpha=rise*(1-.041f*u);
                     // A chord goes down at once. Let the tips travel further
                     // than the pivots before they break away from the board.
                     bool chord=!black&&(i==0||i==2||i==4||i==6);
                     if(down){
-                        float s=Math.Max(0,c.age-.003f*i);
+                        float s=Math.Max(0,c.age-.025f*seed);
                         press=1-M.Sat(1-s/.069f)*M.Sat(1-s/.069f);
-                        flight=M.Smooth((s-.063f)/.225f);
-                        alpha*=1-M.Smooth((s-.052f)/.213f);
+                        flight=M.Smooth((s-.038f)/.202f);
+                        alpha*=1-M.Smooth((s-.082f)/.195f);
                     }
                     if(alpha<.005f)continue;
                     float hit=(chord?1:.27f)*press;
-                    float slant=.235f+gap*(seed-.5f)*1.28f+flight*(.84f-seed*2);
-                    float turn=-.358f+(1-rise)*(seed-.5f)+flight*(seed-.4f);
+                    float turn=-64+128*Scatter(c.seed,id+95)+gap*78*(seed-.5f)+flight*(seed-.5f)*275;
+                    V dir=V.Ray(turn,1);
+                    V rowAxis=c.Offset(dir.x,dir.y),vertical=c.Offset(-dir.y,dir.x);
                     float k=c.k*depth;
-                    V width=c.Offset(1,turn)*(depth*(black?5.9f:11.55f));
-                    V ivory=c.Offset(slant,1)*(54*depth);
-                    V toe=c.Point(x+gap*(15+seed*19)+flight*(seed-.4f)*72,
-                                  y+gap*(23+38*seed)+hit*22+flight*(39+41*seed));
-                    V back=toe-ivory-c.Offset(0,hit*14);
+                    V width=rowAxis*(depth*(black?5.5f:10.4f));
+                    V ivory=vertical*(50*depth);
+                    // Keep even the inward press outside the face. Flight
+                    // and the two broken halves move away from the cast.
+                    V mid=c.Point(x+side*(gap*23-press*7+flight*(51+69*a)),
+                                  y+gap*(19+34*seed)+hit*11+flight*(118*Scatter(c.seed,id+31)-59));
+                    V toe=mid+ivory*.5f,back=mid-ivory*.5f;
                     if(black){
-                        back+=c.Offset(0,-5*depth);
+                        back+=vertical*(-5*depth);
                         toe=back+ivory*.61f;
                     }
                     float lit=M.Smooth((c.t-.51f-u*.022f)/.23f);
@@ -50,12 +64,19 @@ namespace Sakiko.Live {
                         glass.Facet(toe+c.Offset(0,10),c.Offset(.8f,14+8*press),3*k,
                                     Ice,Gold,alpha*press);
                     }
-                    // Switch whole keys, including bevels. The inner row
-                    // passes behind a wrist before it can cover the glove.
-                    bool near=i<3&&FrontWeight(back,toe,width.Mag+5*k)>.99f;
-                    StrikeInk ink=near?edge:glass;
-                    float power=alpha*(near?.95f:.86f);
-                    Key(ink,back,toe,width,k,black,chord,lit,down?press:0,power,c.zap);
+                    // Keep the whole key, bevels, fragments and sparks on
+                    // the rear plane even if the hero crosses an old cast.
+                    StrikeInk ink=glass;
+                    float power=alpha*.91f;
+                    if(!black&&flight>.001f){
+                        V split=V.Mix(back,toe,.35f+.28f*seed);
+                        V gapAxis=(rowAxis*(seed-.5f)+vertical*.62f)*(flight*29);
+                        V rim=split-gapAxis,tip=split+gapAxis;
+                        Key(ink,back-gapAxis,rim,width,k,false,false,lit,0,power,c.zap);
+                        Key(ink,tip,toe+gapAxis,width,k,false,chord,lit,press,power,c.zap);
+                        ink.Thread(rim-width,rim+width,2.6f*k,Gold,power);
+                        ink.Facet(tip,vertical*(3*depth),width.Mag,Ice,Gold,power);
+                    }else Key(ink,back,toe,width,k,black,chord,lit,down?press:0,power,c.zap);
                 }
             }
         }

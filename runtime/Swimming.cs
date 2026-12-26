@@ -124,7 +124,7 @@ namespace Sakiko.Live {
         // shapes and thumb sides. Their vertices are bound to their own
         // wrist in the bank. Aim each palm down the solved forearm, with a
         // little flexion under gravity and only a slight curl at the tips.
-        void WadingHand(bool near){
+        void OpenHandMesh(bool near){
             V root=pose[near?hand:skirtHand].Pos;
             V joint=pose[near?fore:farFore].Pos;
             float along=(root-joint).Bearing;
@@ -134,11 +134,25 @@ namespace Sakiko.Live {
                 V back=V.Ray(along,-2.65f);
                 pose[data.cuffBone].x+=back.x;pose[data.cuffBone].y+=back.y;
             }
-            float relax=1-M.Sat(water.eddy+water.entry+water.brace);
-            float hang=90+spin+(near?5:-4)+3*water.side;
-            float roll=M.Turn(along,hang,.56f*relax)+1.35f*relax*M.Wave(clock*.75f+(near?.38f:.23f));
+            float roll,curl;
+            if(near&&OpenThrow){
+                roll=along-3;curl=.11f;
+            }else if(StormHands){
+                // Thumb sides are authored separately. Keep the fingers
+                // aligned with the forearm, independent of water and gravity.
+                roll=along+(near?-5:5);
+                curl=near?.12f:.10f;
+            }else{
+                float relax=1-M.Sat(water.eddy+water.entry+water.brace);
+                float hang=90+spin+(near?5:-4)+3*water.side;
+                roll=M.Turn(along,hang,.56f*relax)+1.35f*relax*M.Wave(clock*.75f+(near?.38f:.23f));
+                curl=.22f+.055f*water.pace+.07f*(1-relax);
+            }
             V axis=V.Ray(roll,Scale),across=new V(-axis.y,axis.x)*(near?-1:1);
-            float curl=.22f+.055f*water.pace+.07f*(1-relax);
+            // In the burst the bare palm turns out. Reverse the thumb side
+            // around the wrist-to-fingers axis, leaving the cuff and reach fixed.
+            // Facing is applied later by Stage, never mirror here a second time.
+            if(!near&&StormHands)across=across*(-1f);
             for(int j=0;j<6;j++){
                 int id=near?62+j:j==0?0:6+j;
                 Layer part=data.layers[id];

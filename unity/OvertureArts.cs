@@ -130,6 +130,7 @@ namespace Sakiko.Live {
             }
             void Contact(GameObject enemy){
                 if(!damage||!root||!enemy||art.fault!=null)return;
+                SakikoMotion.ObserveHit(enemy);
                 try{art.Mark(this,enemy);}
                 catch(Exception ex){art.fault=ex;}
             }

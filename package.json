@@ -1,6 +1,6 @@
 {
   "name": "silksong-sakiko",
-  "version": "2.7.3",
+  "version": "2.10.4",
   "private": true,
   "description": "SakiSong / Sakiko Motion offline rig exporter",
   "scripts": {

@@ -7,6 +7,7 @@ namespace Sakiko.Live {
             internal V origin,direction,stroke;
             internal float age,life;
             internal int target,route;
+            internal int harvest;
             internal bool quick,moon,hunt,feral,rage,spin,charged,fresh;
         }
         // A crowd may take damage from one sweep. Keep individual markers
@@ -36,7 +37,7 @@ namespace Sakiko.Live {
             bool guide=!wave&&runCount>0&&run[0].age<.04f&&lastStroke!=null&&lastStroke.route==wire.path;
             if(surface&&surface.enabled&&surface.gameObject.activeInHierarchy){
                 V point=origin;
-                if(wave||set==Crest.Witch&&!guide){
+                if(wave||PointArt||set==Crest.Witch&&!guide){
                     // The moon may hit after the hand has turned or landed.
                     // Use the projectile collider and the enemy surface.
                     var sensor=wire.sensor.GetComponent<Collider2D>();
@@ -54,6 +55,9 @@ namespace Sakiko.Live {
                 at=new V(p.x*64,-p.y*64);
             }
             if(!((at-origin).Mag<(wave?1250:604)))return;
+            if(set==Crest.Seafarer&&wire.path<9){
+                lastCatch=target.transform;catchAt=at;catchOrigin=Room(lastCatch.position);catchAge=0;
+            }
             bool down=wire.path==4||wire.path==5||wire.path==13||spin;
             V dir=Unit(at-origin);
             if(wave){
@@ -63,10 +67,15 @@ namespace Sakiko.Live {
                 // rotated travelling slash, before the attacker can turn.
                 if(axis.Mag>.01f)dir=Unit(axis);
             }
-            else if(down)dir=Unit(new V(dir.x*.38f,1));
+            else if(set==Crest.Architect&&down){
+                if(dir.Mag<.5f)dir=Unit(new V(face<0?-1:1,1));
+            }else if(set==Crest.Seafarer&&wire.path>=18){
+                if(dir.Mag<.5f)dir=new V(face<0?-1:1,0);
+                dir=dir*(-1);
+            }else if(down)dir=Unit(new V(dir.x*.38f,1));
             else if(wire.path==3||wire.path==17)dir=Unit(new V(dir.x*.61f,-1));
             else if(dir.Mag<.5f)dir=new V(face>=0?1:-1,0);
-            bool heavy=wire.path==9||set==Crest.Witch&&wire.path==16;
+            bool heavy=wire.path==9||PointArt&&(wire.path>=14)||set==Crest.Witch&&wire.path==16;
             // Capture the tangent on impact. Moving or turning after a hit
             // must not flip a claw mark or rotate the lingering moon.
             V along=Unit(dir*.45f+Across(dir)*(wire.path==2?-1:1));
@@ -139,6 +148,8 @@ namespace Sakiko.Live {
                 float t=hit.age/hit.life,away=1-(1-t)*(1-t);
                 float flash=1-M.Smooth(hit.age/(hit.charged?.112f:hit.spin?.061f:.08f));
                 float alpha=(1-M.Smooth((t-.12f)/.88f))*(hit.spin?.64f:1);
+                if(hit.harvest>0){HarvestImpact(hit,t,away,alpha,flash);continue;}
+                if(PointArt){PointHit(hit,t,away,alpha,flash);continue;}
                 if(SpellBlade){SpellContact(hit,t,away,alpha,flash);continue;}
                 V p=hit.origin;
                 float axis=hit.direction.Bearing;

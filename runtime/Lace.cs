@@ -46,11 +46,12 @@ namespace Sakiko.Live {
             wind+=4.1f*side-2.9f*air;
             // The pin stays fixed to the lifting fingers during the whole turn.
             wind+=3.6f*Flutter-2.2f*PanelLoad-4.1f*WheelLoad+.14f*lagAngle;
+            wind+=4.3f*recoilCloth.lining+3.1f*recoilCloth.hem-2.7f*recoilCloth.lift;
             float turnOut=8*current.twirl+current.flare*.28f;
             float drag=M.Clamp((wind-turnOut)*strength,-23,23);
             float root=laceCrown.Follow(.35f*drag,7.45f,.85f,dt,init);
             float mid=laceBelly.Follow(.66f*drag+.53f*root,5.35f,.71f,dt,init);
-            float rim=laceBorder.Follow(.75f*mid+.46f*drag+(2.3f*side-1.8f*air)*strength,4.48f,.65f,dt,init);
+            float rim=laceBorder.Follow(.75f*mid+.46f*drag+(2.3f*side-1.8f*air+extraLace)*strength,4.48f,.65f,dt,init);
             laceScallop.Follow(.84f*rim+.35f*drag,4.04f,.62f,dt,init);
             laceWeight=1-.78f*SongRelease;
             // Adda4 is the single interior control weighted into the loose
@@ -62,6 +63,8 @@ namespace Sakiko.Live {
         float LaceBend(int id){
             float turn=id==laceTop?laceCrown.x:id==laceMiddle?laceBelly.x:
                 id==laceLower?laceBorder.x:laceScallop.x;
+            float distal=id==laceTop?0:id==laceMiddle?.19f:id==laceLower?.54f:1;
+            turn=turn*(1-.24f*distal*drift.dampSkirt)+distal*drift.lace;
             return laceWeight*M.Clamp(turn,-28,28);
         }
     }

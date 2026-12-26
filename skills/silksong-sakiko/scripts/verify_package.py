@@ -1,4 +1,4 @@
-"""Read-only Sakiko v2.7.3 package check. No DLL is loaded."""
+"""Read-only Sakiko v2.10.4 package check. No DLL is loaded."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -24,7 +24,20 @@ def main():
     root = "BepInEx/plugins/SakikoMotion/"
     names = [root+"Sakiko.skr", root+"SakikoMotion.dll"]
     with zipfile.ZipFile(args.zip) as arc:
-        check(sorted(arc.namelist()) == names, "Unexpected paths or duplicate entries")
+        entries = arc.namelist()
+        check(len(entries)==len(set(x.lower() for x in entries)), "Duplicate ZIP entries")
+        if "winhttp.dll" in entries:
+            check(args.sums, "Full bundle needs matching --sums")
+            required = {"winhttp.dll", "doorstop_config.ini", "BepInEx/core/BepInEx.dll",
+                        "BepInEx/core/BepInEx.Preloader.dll", ".doorstop_version", "changelog.txt"}
+            check(required.issubset(entries), "Incomplete BepInEx root")
+            for path in entries:
+                check(chr(92) not in path and ":" not in path and
+                      not set(path.split("/")).intersection({"", ".", ".."}), "Unsafe ZIP entry")
+                check(path in required or path in names or
+                      path.startswith(("BepInEx/core/", "BepInEx/third-party/")), "Unexpected file: "+path)
+        else:
+            check(sorted(entries)==names, "Unexpected player ZIP layout")
         for name in names:
             check(arc.getinfo(name).file_size < 32*1024*1024, "Unexpected size")
             data = arc.read(name)

@@ -1,4 +1,4 @@
-"""Read-only Sakiko v2.10.4 package check. No DLL is loaded."""
+"""Read-only Sakiko v3.0 package check. No DLL is loaded."""
 import argparse
 import hashlib
 from pathlib import Path

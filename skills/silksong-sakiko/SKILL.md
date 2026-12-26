@@ -5,7 +5,7 @@ description: 维护《空洞骑士：丝之歌》丰川祥子《旋律的主人�
 
 # 祥之歌 · 角色动作制作
 
-依据 [Silksong-Sakiko v2.10.4](https://github.com/Yrainy721/Silksong-Sakiko/tree/v2.10.4)。处理其他版本时先对照实际文件。
+依据 [Silksong-Sakiko v3.0](https://github.com/Yrainy721/Silksong-Sakiko/tree/v3.0)。处理其他版本时先对照实际文件。
 
 ## 先分清交付物
 
@@ -46,7 +46,7 @@ description: 维护《空洞骑士：丝之歌》丰川祥子《旋律的主人�
 在技能目录运行下面命令。使用 Python 3.9+ 标准库，无需解压或加载 DLL。纯插件可单独检查。整合包请提供同版 SHA256SUMS.txt。可同时传入同版 `SHA256SUMS.txt` 与本机游戏目录。
 
 ```powershell
-python scripts/verify_package.py "下载目录/Silksong-Sakiko-v2.10.4-EightCrests.zip" --sums "下载目录/SHA256SUMS.txt" --game "游戏目录"
+python scripts/verify_package.py "下载目录/Silksong-Sakiko-v3.0-EightCrests.zip" --sums "下载目录/SHA256SUMS.txt" --game "游戏目录"
 ```
 
-把示例中的 ZIP 改为 Sakiko-v2.10.4-Windows-x64-Full.zip 即可检查整合包。核对目录、两份角色文件、动作库首尾标识及摘要。增强整合包另含 ReaperHarvest.dll 和玩法说明。整合包还检查前置位置和插件白名单，--game 对比包内对应的插件文件，跳过共用前置。报告缺失或不一致时先确认版本与路径，不要直接覆盖安装。
+把示例中的 ZIP 改为 Sakiko-v3.0-Windows-x64-Full.zip 即可检查整合包。核对目录、两份角色文件、动作库首尾标识及摘要。增强整合包另含 ReaperHarvest.dll 和玩法说明。整合包还检查前置位置和插件白名单，--game 对比包内对应的插件文件，跳过共用前置。报告缺失或不一致时先确认版本与路径，不要直接覆盖安装。

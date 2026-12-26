@@ -35,11 +35,11 @@ if(!$UseExistingRig){
   & node (Join-Path $root 'tools/export.cjs')
   if($LASTEXITCODE){throw 'Rig export failed'}
   $data=Get-Content -LiteralPath (Join-Path $root 'work/motion.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-  if($data.version -ne '2.10.4' -or $data.sha256 -ine (Get-FileHash -LiteralPath $bank).Hash){throw 'Wrong rig version or hash'}
+  if($data.version -ne '3.0.0' -or $data.sha256 -ine (Get-FileHash -LiteralPath $bank).Hash){throw 'Wrong rig version or hash'}
 }else{
   # The public build also supports a C#-only workflow with the released rig.
   if((Get-FileHash -LiteralPath $bank).Hash -ne 'DE88966F9AA8F3540507DDD6D610F08E44CF6E29DC828819A96295A80240373F'){
-    throw 'Use Sakiko.skr from the v2.10.4 release or rebuild with the full exporter.'
+    throw 'Use Sakiko.skr from the v3.0 release or rebuild with the full exporter.'
   }
 }
 $flags=@('/nologo','/noconfig','/nostdlib','/optimize+','/target:library','/utf8output')
@@ -49,5 +49,5 @@ $src=@(Get-ChildItem -LiteralPath "$root\runtime","$root\unity" -File -Filter '*
 $plugin=Join-Path $dest 'SakikoMotion.dll'
 & $compiler $flags $lib "/resource:$root\assets\Special.skl,Sakiko.Special" "/out:$plugin" $src
 if($LASTEXITCODE){throw 'Plugin build failed'}
-if([Reflection.AssemblyName]::GetAssemblyName($plugin).Version.ToString() -ne '2.10.4.0'){throw 'Assembly version mismatch'}
-Write-Output "Built Sakiko Motion v2.10.4 in $dest"
+if([Reflection.AssemblyName]::GetAssemblyName($plugin).Version.ToString() -ne '3.0.0.0'){throw 'Assembly version mismatch'}
+Write-Output "Built Sakiko Motion v3.0 in $dest"

@@ -1,10 +1,10 @@
-# 祥之歌 v2.10.4 安装说明
+# 祥之歌 V3.0 正式版安装说明
 
 适用 Windows 64 位，以下以 Steam 版为例。退出游戏后按现有安装情况选择一条路线。
 
 ## 首次安装，直接解压
 
-1. 下载 [祥子标准整合包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.10.4/Sakiko-v2.10.4-Windows-x64-Full.zip) 或 [祥子 + 收割者增强整合包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.10.4/Sakiko-v2.10.4-ReaperHarvest-v0.2.14-Windows-x64-Full.zip)，只选一个。都含 BepInEx 5.4.23.4 和祥子 v2.10.4，增强包另含会改变收割者伤害的丰收 v0.2.14。
+1. 下载 [祥子标准整合包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v3.0/Sakiko-v3.0-Windows-x64-Full.zip) 或 [祥子 + 收割者增强整合包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v3.0/Sakiko-v3.0-ReaperHarvest-v0.2.14-Windows-x64-Full.zip)，只选一个。都含 BepInEx 5.4.23.4 和祥子 v3.0，增强包另含会改变收割者伤害的丰收 v0.2.14。
 2. 在 Steam 库右键《丝之歌》，点「管理 → 浏览本地文件」。复制这个文件夹的路径，里面应有 `Hollow Knight Silksong.exe`。
 3. 右键 ZIP →「全部解压」，把目标位置改成刚复制的路径。若解压软件默认创建与 ZIP 同名的文件夹，取消该选项。也可以先解压，再把里面的所有内容一起复制到 exe 所在目录。
 4. 确认 `winhttp.dll`、`doorstop_config.ini`、`BepInEx` 与游戏 exe 并排，然后从 Steam 启动。进档后站稳，按 F10、5 看留声机。增强包用户可在长椅装备收割者，查看丝线栏下的六段充能槽。到此安装完成，无需继续下面的手动步骤。
@@ -18,9 +18,9 @@
 | 文件 | 谁需要 |
 | --- | --- |
 | [BepInEx 5.4.23.4 官方前置（Windows x64）](https://github.com/BepInEx/BepInEx/releases/download/v5.4.23.4/BepInEx_win_x64_5.4.23.4.zip) | 手动安装且尚无前置时选用 |
-| [丰川祥子 v2.10.4 纯插件包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.10.4/Silksong-Sakiko-v2.10.4-EightCrests.zip) | 手动安装或升级祥子 |
+| [丰川祥子 v3.0 纯插件包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v3.0/Silksong-Sakiko-v3.0-EightCrests.zip) | 手动安装或升级祥子 |
 
-如果直链打不开，前往 [BepInEx 官方发布页](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.4)，展开 Assets，选择 **BepInEx_win_x64_5.4.23.4.zip**。请避开 x86、Patcher、Linux 和源码包。再到 [祥子发布页](https://github.com/Yrainy721/Silksong-Sakiko/releases/tag/v2.10.4) 下载 **Silksong-Sakiko-v2.10.4-EightCrests.zip**。
+如果直链打不开，前往 [BepInEx 官方发布页](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.4)，展开 Assets，选择 **BepInEx_win_x64_5.4.23.4.zip**。请避开 x86、Patcher、Linux 和源码包。再到 [祥子发布页](https://github.com/Yrainy721/Silksong-Sakiko/releases/tag/v3.0) 下载 **Silksong-Sakiko-v3.0-EightCrests.zip**。
 
 只玩游戏无需下载 Assets 素材包、Skill、Source code、Spine、Node.js、Stitchwork 或拉普兰德。GitHub 的绿色 Code 按钮下载的是开发工程。
 
@@ -84,7 +84,7 @@ Hollow Knight Silksong/
 | 有日志，找不到 `Sakiko Motion` | 按目录树检查 DLL 有没有解压、是否装到了管理器未启用的另一个目录。 |
 | 找到插件但没有 `Sakiko rig ready` | 看紧邻的错误。重新下载同一版两份文件，确认 SKR 没改名、没单独放在别处。 |
 | 进游戏还是原角色或重叠 | 进存档后搜 `Live player bound`。排查重复的角色插件与皮肤包。若只有特定过场出现原角色，请记录地点和前后动作。 |
-| 只有部分攻击变回原角色 | 确认两份文件均来自 v2.10.4 并记录纹章与动作。预渲染影片保留原版。 |
+| 只有部分攻击变回原角色 | 确认两份文件均来自 v3.0 并记录纹章与动作。预渲染影片保留原版。 |
 | 换场景后插件意外失效 | 本项目使用的配置是 `BepInEx.cfg` 内 `HideManagerGameObject = true`。若已有该项且为 false，可退出游戏、备份配置后只改这一项再试。 |
 
 仍有问题请到 [Issues](https://github.com/Yrainy721/Silksong-Sakiko/issues) 留言。附游戏和 Mod 版本、纹章、触发步骤、安装目录截图，以及插件报错前后几行。请遮挡用户名和私人路径，不需要上传存档。
@@ -97,4 +97,4 @@ Hollow Knight Silksong/
 
 ## 可选 · 收割者增强
 
-[丰收 v0.2.14](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.10.4/ReaperHarvest-v0.2.14.zip) 会改变战斗数值。增强包已包含它，无需重复安装。已装标准版的玩家可以单独补装。详见[安装、关闭、碎丝与真蓄力](REAPER.md)。F8 切换外观不会关闭丰收。
+[丰收 v0.2.14](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v3.0/ReaperHarvest-v0.2.14.zip) 会改变战斗数值。增强包已包含它，无需重复安装。已装标准版的玩家可以单独补装。详见[安装、关闭、碎丝与真蓄力](REAPER.md)。F8 切换外观不会关闭丰收。

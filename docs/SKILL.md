@@ -1,6 +1,6 @@
 # 使用祥之歌制作 Skill
 
-[下载 silksong-sakiko](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v2.10.4/silksong-sakiko-skill-v2.10.4.zip) · [在线阅读](../skills/silksong-sakiko/SKILL.md) · [查看源码构建方法](BUILD.md)
+[下载 silksong-sakiko](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v3.0/silksong-sakiko-skill-v3.0.zip) · [在线阅读](../skills/silksong-sakiko/SKILL.md) · [查看源码构建方法](BUILD.md)
 
 这是给 Codex 使用的制作指南和只读检查工具。直接玩游戏只需回[首页](../README.md)下载玩家包。
 
@@ -8,7 +8,7 @@
 
 1. 解压 Skill 包，里面只有一个 `silksong-sakiko` 文件夹。
 2. Windows 用户把整个文件夹放到 `%USERPROFILE%\.agents\skills\` 下，或放进项目根目录的 `.agents/skills/` 供该项目使用。已有同名版本时先备份旧版，避免两份同名技能同时加载。
-3. 新开 Codex 会话，打开[祥子工程](https://github.com/Yrainy721/Silksong-Sakiko/tree/v2.10.4)。输入 `$silksong-sakiko` 并描述目标。改动角色需要源码，核对 ZIP 只需 Python 3.9+。
+3. 新开 Codex 会话，打开[祥子工程](https://github.com/Yrainy721/Silksong-Sakiko/tree/v3.0)。输入 `$silksong-sakiko` 并描述目标。改动角色需要源码，核对 ZIP 只需 Python 3.9+。
 
 ## 可以直接试的请求
 

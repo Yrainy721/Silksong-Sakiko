@@ -15,6 +15,11 @@
 | 移动攻击脚步静止 | runtime/GroundCuts.cs、CrestCombat.cs、CrestTransitions.cs | 下肢跟随速度与步相，剑路跟随攻击进度。 |
 | 待机、风场和长椅 | runtime/IdleGestures.cs、EnvironmentMotion.cs、Bench.cs、unity/Rehearsal.cs | 平地 F10 预览只核对姿势，另查自然触发和打断。 |
 | 丰收联动 | unity/HarvestLink.cs、HarvestInk.cs | 区分插件开关、装备纹章、霸体起点和真蓄满。 |
+| 逐帧和角色细节 | runtime/Repertoire.cs、RehearsalTrack.cs、LivingPose.cs、unity/Rehearsal.cs | 区分原帧和细分帧，观察中断后有无残留。 |
+| 存档界面与图标 | unity/ScoreMenu.cs、Insignia.cs、MainVersion.cs、Nocturne.cs | 鼠标沿存档行切换，核对选中、详情、手柄焦点一致。 |
+| 小睦跟随与明暗 | unity/Mutsumi.cs、MutsumiFlight.cs | 追敌、长椅、听琴与换房分别检查。 |
+| 本地语音与对答 | unity/VoiceRules.cs、VoiceHooks.cs、VoiceDuet.cs、VoicePlayback.cs | 先确认原版发声来源、姿态、冷却与中断，再检查音量。 |
+| 编号不亮或重复 | unity/VoicePanel.cs、VoiceLibrary.cs、VoiceSamples.cs | F10 重读，检查扩展名、大小、静音裁剪与组内上限。 |
 
 ## 反馈样例
 

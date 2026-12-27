@@ -1,4 +1,4 @@
 interface:
   display_name: "祥之歌 · 实时骨骼与特效"
-  short_description: "定位八纹章动作、手部遮挡与工具特效，核对纯插件和整合包"
+  short_description: "定位动作、工具特效、选档与本地语音问题，核对纯插件和整合包"
   default_prompt: "使用 $silksong-sakiko 处理这个动作问题，完成制作和必要的打包核对，再给我一份简短的人工试玩清单。"

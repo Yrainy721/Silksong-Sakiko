@@ -186,8 +186,8 @@ namespace Sakiko.Live {
             }
             if(state.wings.open>0&&!rearArm)StageWings(state.DisplayWings,tint);
             var stack=state.stack;bool omit=away||state.Stowed,lyre=state.HasLyre,spread=state.SpreadPalm&&!state.FoldedHands;
-            bool behind=!flint&&!omit&&state.BehindLocks&&pass==Pass.Whole&&!hem&&!state.BackVisible;
-            bool underChin=!flint&&!behind&&!omit&&state.BelowChin&&pass==Pass.Whole;
+            bool behind=!flint&&state.ToolType!=Act.Screw&&!omit&&state.BehindLocks&&pass==Pass.Whole&&!hem&&!state.BackVisible;
+            bool underChin=!flint&&state.ToolType!=Act.Screw&&!behind&&!omit&&state.BelowChin&&pass==Pass.Whole;
             if(behind){
                 if(capture==null)Accents(state,tint);
                 SplitSteel(state.data.layers[116],tint,true);
@@ -300,6 +300,8 @@ namespace Sakiko.Live {
                         Masked(a,state.data.layers[a.mask]);continue;
                     }
                     Surface(a,tint);
+                    if(a.id==116&&state.ToolType==Act.Screw&&!omit&&pass==Pass.Whole)
+                        Corkscrew(state,tint,true);
                     if(a.id==69&&!omit&&pass==Pass.Whole&&state.CupWeight>.005f)
                         Cup(state,tint,state.CupWeight);
                 }

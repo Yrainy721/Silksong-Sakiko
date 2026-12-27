@@ -25,6 +25,101 @@ namespace Sakiko.Live {
                 if(i==1||i==5)Glint(at,4*(1-t),light);
             }
         }
+        // Split each strand at its depth crossings. Both passes follow the
+        // solved guard-tip axis, so a short grounded blade cannot grow a tail.
+        void Corkscrew(Motion m,Color32 tint,bool front){
+            V axis=m.tip-m.guard;
+            float power=m.ToolLoad;
+            if(axis.Mag<9||power<=.015f)return;
+            item=Mat.Map(new V(),m.guard,axis.Bearing,1);
+            float phase=m.ToolBeat<0?0:m.ToolBeat;
+            for(int strand=0;strand<2;strand++){
+                V last=new V();
+                for(int j=0;j<=32;j++){
+                    float u=j/32f,turns=u*1.55f-phase+.5f*strand;
+                    float depth=M.Cos(turns-.02422f);
+                    V p=new V((.08f+.90f*u)*axis.Mag,(21-18*u)*M.Wave(turns)*power);
+                    if(j>0&&(depth>=0)==front){
+                        float fade=power*(front?.93f:.52f)*M.Wave(.5f*(u-.015625f));
+                        float h=Math.Abs(depth);
+                        Wash(tint,fade*(.5f+.5f*h));
+                        Strip(strand==0?iris:gilt,1.3f+2.3f*h,last.x,last.y,p.x,p.y);
+                        Wash(tint,fade*.91f);
+                        Strip(pearl,.75f+.55f*h,last.x,last.y,p.x,p.y);
+                    }
+                    last=p;
+                }
+            }
+            if(front&&m.ToolBeat>=0){
+                for(int j=0;j<3;j++){
+                    float u=M.Wrap(phase+j/3f);
+                    float shine=M.Wave(u*.5f);
+                    Wash(tint,.91f*shine);
+                    V p=new V(axis.Mag*(.66f+.32f*u),(j==1?-1:1)*(12-8*u));
+                    Quill(p-new V(15,0),p,(1.1f+shine)*.84f,j==1?gilt:iris,pearl);
+                }
+            }
+        }
+        // A quick throw cuts one short line. A weighted one leaves a broader
+        // pressure wedge. Both start AT the fingers and end before recoil.
+        void CastWake(Motion m,Color32 tint){
+            var kind=m.ToolType;
+            string name=m.VisualInput.clip.name;
+            bool high=kind==Act.ThrowHigh,wall=kind==Act.ThrowWall,rod=kind==Act.Rod;
+            bool alt=name=="ToolThrowAlt Q",heavy=name=="ToolThrow M";
+            float t=m.ToolBeat,load=m.ToolLoad;
+            V socket=high||alt?m.FreeHand:m.ThrowSocket;
+            float angle=high?-81:wall?184:alt?-8:rod?-5:0;
+            item=Mat.Map(new V(),socket,angle,1);
+            if(t<0){
+                if(load<.02f)return;
+                Wash(tint,.75f*load);
+                Glint(new V(6,-2),2.4f+3.3f*load,rod?frost:gilt);
+                return;
+            }
+            float length=heavy?60:rod?49:37,fly=1-(1-t)*(1-t);
+            float fade=1-M.Smooth(t);
+            int edge=rod?frost:iris;
+            float head=length*(.52f+.48f*fly);
+            Wash(tint,.28f*fade);
+            Quill(new V(1,0),new V(head+6,0),heavy?9:5,edge,pearl);
+            Wash(tint,.98f*fade);
+            Quill(new V(2+14*fly,0),new V(head,0),heavy?3.6f:1.85f,edge,pearl);
+            if(heavy||high||wall){
+                for(int side=-1;side<=1;side+=2){
+                    float h=side*(heavy?12:7);
+                    Wash(tint,(side==1?.85f:.63f)*fade);
+                    Quill(new V(3+6*fly,side*2),new V(head*(side==1?.81f:.56f),h*(.7f+fly)),heavy?1.85f:1.1f,iris,gilt);
+                }
+            }
+            if(rod){
+                for(int k=-1;k<=1;k+=2){
+                    V prev=new V(5,0);
+                    for(int j=1;j<=5;j++){
+                        V p=new V(5+8*j,k*(j%2==0?2:7+4*M.Wave(t*.5f+j*.3f)));
+                        Wash(tint,.95f*fade);
+                        Strip(frost,2,prev.x,prev.y,p.x,p.y);
+                        Strip(pearl,.78f,prev.x,prev.y,p.x,p.y);prev=p;
+                    }
+                }
+            }
+            ToolDust(tint,t,length*1.24f,heavy?46:29,edge,heavy?7:4);
+        }
+        void LatchWake(Motion m,Color32 tint){
+            float t=m.ToolBeat;
+            if(t<0)return;
+            item=Mat.Map(new V(),new V(29,Motion.Floor-3-displayY),0,1);
+            float glow=1-M.Smooth(t);
+            Wash(tint,glow);
+            Glint(new V(0,-3),8*glow,gilt);
+            for(int side=-1;side<=1;side+=2){
+                float x=side*(11+21*(1-(1-t)*(1-t)));
+                Wash(tint,.92f*glow);
+                Quill(new V(0,0),new V(x,-1),1.8f,iris,gilt);
+                Chip(new V(x*.68f,-2-10*M.Wave(.5f*t)),side*(45+80*t),3.7f*glow,gilt,pearl);
+                Glint(new V(x,-2-6*t),3.7f*glow,pearl);
+            }
+        }
         internal int FlintFlash;
         internal bool FlintPoison;
         // Local +X runs from the solved guard to the current white sword tip.
@@ -51,52 +146,9 @@ namespace Sakiko.Live {
             Act kind=m.ToolType;
             float t=m.ToolBeat,load=m.ToolLoad;
             switch(kind){
-                case Act.Hurl:case Act.Rod:case Act.ThrowHigh:case Act.ThrowWall:{
-                    bool high=kind==Act.ThrowHigh,wall=kind==Act.ThrowWall;
-                    bool alternate=m.VisualInput.clip.name=="ToolThrowAlt Q";
-                    bool rod=kind==Act.Rod;
-                    V socket=high||alternate?m.FreeHand:m.ThrowSocket;
-                    float angle=high?-81:wall?184:alternate?-8:rod?-4:0;
-                    item=Mat.Map(new V(),socket,angle,1);
-                    if(t<0){
-                        Wash(tint,.68f*load);
-                        Glint(new V(12+5*load,-4),3+3*load,rod?frost:gilt);
-                        break;
-                    }
-                    bool heavy=m.VisualInput.clip.name=="ToolThrow M";
-                    float length=heavy?54:rod?49:36;
-                    float fade=1-M.Smooth(t);
-                    for(int i=-1;i<=1;i++){
-                        Wash(tint,(i==0?.92f:.56f)*fade);
-                        float x=9+19*t;
-                        Quill(new V(x,i*3),new V(x+length*(i==0?1:.66f),i*(10+7*t)),
-                              i==0?2.8f:1.3f,rod?frost:iris,i==0?pearl:gilt);
-                    }
-                    if(rod){
-                        for(int k=-1;k<=1;k+=2){
-                            V p=new V(12,0);
-                            for(int j=1;j<=5;j++){
-                                V next=new V(12+8*j,k*(j%2==0?3:9+6*M.Wave(t*.5f+j*.3f)));
-                                Strip(frost,1.55f,p.x,p.y,next.x,next.y);p=next;
-                            }
-                        }
-                    }
-                    ToolDust(tint,t,length*1.45f,39,rod?frost:iris,heavy?7:5);
-                    break;
-                }
-                case Act.Trap:{
-                    if(t<0)break;
-                    // A low inset sparkle traces the latch, never a false
-                    // circle around the trap's actual trigger radius.
-                    item=Mat.Map(new V(),new V(m.GripCentre.x,Motion.Floor-4),0,1);
-                    for(int side=-1;side<=1;side+=2){
-                        float x=side*(9+20*t);
-                        Wash(tint,.87f*(1-t));
-                        Quill(new V(0,0),new V(x,-2),1.8f,iris,gilt);
-                        Glint(new V(x,-3-7*t),5*(1-t),pearl);
-                    }
-                    break;
-                }
+                case Act.Hurl:case Act.Rod:case Act.ThrowHigh:case Act.ThrowWall:
+                    CastWake(m,tint);break;
+                case Act.Trap:LatchWake(m,tint);break;
                 case Act.Flint:case Act.Screw:{
                     bool drill=kind==Act.Screw;
                     V d=m.tip-m.guard;
@@ -116,21 +168,7 @@ namespace Sakiko.Live {
                         ToolDust(tint,t,48,89,0xffac58,8);
                         break;
                     }
-                    // Two interrupted helices taper onto the real white blade.
-                    for(int side=-1;side<=1;side+=2){
-                        V prev=new V();
-                        for(int j=0;j<=20;j++){
-                            float u=j*.05f,f=u*1.6f-3*m.clock;
-                            V p=new V((.09f+.85f*u)*d.Mag,side*M.Wave(f)*(21-17*u));
-                            float v=.5f+.5f*side*M.Cos(f);
-                            if(j>0&&v>.15f){
-                                Wash(tint,load*v*M.Wave(.5f*u));
-                                Strip(side<0?gilt:iris,1.2f+2*v,prev.x,prev.y,p.x,p.y);
-                                Strip(pearl,.83f,prev.x,prev.y,p.x,p.y);
-                            }
-                            prev=p;
-                        }
-                    }
+                    Corkscrew(m,tint,false);
                     break;
                 }
             }
@@ -171,11 +209,25 @@ namespace Sakiko.Live {
                     Glint(new V(end,-1),3.4f*load,hue);
                     if(t<0)break;
                     bool flowing=drain&&m.VisualInput.clip.name=="Extractor Extracting";
+                    if(!bottle&&!drain){
+                        // A single pulse follows the fluid through the seated
+                        // needle. Do not spray a second projectile into the body.
+                        float sync=1-M.Smooth(t),reach=M.Mix(7,end,M.Smooth(t/.48f));
+                        Wash(tint,.71f*sync);
+                        Quill(new V(6,0),new V(reach,0),4.6f,hue,pearl);
+                        Glint(new V(end,0),6*sync,pearl);
+                        for(int j=-1;j<=1;j+=2){
+                            float f=M.Sat((t-.1f)*1.18f);
+                            Wash(tint,M.Wave(f*.5f)*.83f);
+                            Chip(new V(end-2+5*f,j*(4+8*f)),j*(34+75*f),2.8f,hue,pearl);
+                        }
+                        break;
+                    }
                     for(int i=0;i<4;i++){
-                        float u=flowing?M.Wrap(m.clock*2+i*.25f):M.Sat(1.42f*t-i*.14f);
+                        float u=flowing?M.Wrap(t+i*.25f):M.Sat(1.42f*t-i*.14f);
                         float wave=M.Wave(.5f*u);
-                        float x=drain?end+13-(end-7)*u:end+3+12*u;
-                        float y=(i%2==0?-1:1)*(3+3*i)*wave;
+                        float x=drain?end+10-(end-6)*u:end+1+5*u;
+                        float y=(i%2==0?-1:1)*(bottle?3+i:3+3*i)*wave;
                         Wash(tint,.85f*wave);
                         Chip(new V(x,y),drain?165:44*i,2.5f+1.2f*wave,hue,pearl);
                     }
@@ -200,7 +252,11 @@ namespace Sakiko.Live {
                     Glint(new V(66,bend),3+3*load,frost);
                     if(t<0)break;
                     item=Mat.Map(new V(),new V(66,bend),0,1).Then(frame);
-                    ToolDust(tint,t,26,78,frost,4);
+                    float snap=1-M.Smooth(t);
+                    Wash(tint,.83f*snap);
+                    Quill(new V(0,0),new V(20+11*t,1),1.85f,iris,pearl);
+                    Glint(new V(0,0),5*snap,gilt);
+                    ToolDust(tint,t,24,58,frost,4);
                     break;
                 }
             }

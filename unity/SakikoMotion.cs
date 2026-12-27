@@ -8,7 +8,7 @@ using InputSample=Sakiko.Live.Input;
 
 // F8 switches the local presentation. The optional F9 practice toggle
 // requests a normal silent refill without changing the maximum silk.
-[BepInPlugin("local.sakiko.motion","Sakiko Motion","3.0.0")]
+[BepInPlugin("local.sakiko.motion","Sakiko Motion","4.0.0")]
 [DefaultExecutionOrder(31585)]
 public sealed partial class SakikoMotion : BaseUnityPlugin {
     public static SakikoMotion Instance {get;private set;}
@@ -73,6 +73,8 @@ public sealed partial class SakikoMotion : BaseUnityPlugin {
             try{record=new ListeningClip();}
             catch(Exception ex){Logger.LogWarning("Gramophone unavailable. "+ex.Message);}
             active=true;
+            StartMutsumi();
+            StartVoiceBank();
             Logger.LogInfo("Sakiko rig ready / "+bank.names.Length+" joints / Knight "+bank.knight.Count+" / Wanderer "+bank.wanderer.Count+" / Hunter "+bank.hunter.Count+" / Reaper "+bank.reaper.Count+" / Beast "+bank.beast.Count+" + Rage "+bank.rage.Count+" / Shaman "+bank.shaman.Count+" / Architect "+(bank.architect.Count+bank.oldDrill.Count+bank.poweredDash.Count)+" / Witch "+(bank.witch.Count+bank.oldLash.Count)+" / Seafarer "+bank.seafarer.Count+" / Cloakless "+bank.cloakless.Count+" / Tools "+bank.tools.Count+" / Heart Grab "+bank.hearts.Count+" / white rapier / "+timer.ElapsedMilliseconds+"ms");
         }catch(Exception ex){Fail(ex);}
     }
@@ -83,6 +85,8 @@ public sealed partial class SakikoMotion : BaseUnityPlugin {
         StopScenes();StopDesign();
     }
     void OnDestroy(){
+        EndVoiceBank();
+        EndMutsumi();
         StopRecord();
         if(record!=null&&record.sheet)Destroy(record.sheet);
         if(recordPlayer)Destroy(recordPlayer);
@@ -93,6 +97,7 @@ public sealed partial class SakikoMotion : BaseUnityPlugin {
     }
     void Fail(Exception e){failed=true;StopDesign();StopScenes();Restore();Logger.LogError("Sakiko disabled, native renderer restored. "+e);}
     public bool Restore(){
+        if(panel){StopCue();canSample=false;}
         StopRecord();showingRecord=false;
         ForgetAttention();
         if(flight!=null)flight.Return();away=false;
@@ -143,10 +148,6 @@ public sealed partial class SakikoMotion : BaseUnityPlugin {
         InputSample display=u;
         if(panel&&s==source&&target==native&&hero&&hero.cState!=null)SamplePanel(ref display);
         if(!actor.Step(display))return Restore();
-        if(panel&&display.rehearsal>0){
-            progress=actor.PhraseProgress;
-            if(actor.ActivePhrase==0)StopCue();
-        }
         bool contact=hoop.CanSplit(actor,u);
         var sc=s.scale;var color=s.VertexColor;
         bool outNow=false;
@@ -159,7 +160,10 @@ public sealed partial class SakikoMotion : BaseUnityPlugin {
                 Logger.LogWarning("Needle returned to the game renderer. "+ex);
             }
         }
-        bool listen=record!=null&&actor.RecordTime>=0&&s==source&&target==native&&!contact&&!outNow;
+        bool previewRecord=false;
+        if(rehearsal!=null&&(s!=source||target!=native||contact||outNow))StopCue();
+        bool preview=rehearsal!=null&&PaintRehearsal(sc,color,out previewRecord);
+        bool listen=!preview&&record!=null&&actor.RecordTime>=0&&s==source&&target==native&&!contact&&!outNow;
         if(listen){
             try{stage.Listen(record,actor,mesh,sc,color);}
             catch(Exception ex){
@@ -167,7 +171,7 @@ public sealed partial class SakikoMotion : BaseUnityPlugin {
                 Destroy(record.sheet);record=null;listen=false;revision=-1;
             }
         }
-        if(listen||showingRecord||actor.revision!=revision||scale!=sc||!Same(color,tint)||away!=outNow||contact!=hoop.split){
+        if(!preview&&(listen||showingRecord||actor.revision!=revision||scale!=sc||!Same(color,tint)||away!=outNow||contact!=hoop.split)){
             if(!listen)stage.Stream(actor,mesh,sc,color,outNow,contact?Stage.Pass.OverRing:Stage.Pass.Whole);
             away=outNow;
             revision=actor.revision;scale=sc;tint=color;
@@ -177,7 +181,7 @@ public sealed partial class SakikoMotion : BaseUnityPlugin {
         if(layer.sharedMaterial!=mat)layer.sharedMaterial=mat;
         showingRecord=listen;
         if(listen)RecordSound(actor.RecordTime);else StopRecord();
-        target.GetPropertyBlock(block);block.SetTexture(main,listen?record.sheet:sheet);layer.SetPropertyBlock(block);
+        target.GetPropertyBlock(block);block.SetTexture(main,(listen||previewRecord)?record.sheet:sheet);layer.SetPropertyBlock(block);
         hoop.Paint(contact,stage,actor,layer,sc,color,block);
         if(!shown){hidden=target;previous=target.forceRenderingOff;}
         shown=true;layer.enabled=true;
@@ -244,16 +248,20 @@ public sealed partial class SakikoMotion : BaseUnityPlugin {
         return Draw(s,target,c,i,t,air,group,v,face,dt);
     }
     void StopDesign(){
-        StopOvertureArts();StopDuel();StopSilk();StopStrokes();RestoreFeathers();StopTones();DropTitle();DropHud();
+        StopVoices();
+        StopMutsumi();
+        StopOvertureArts();StopDuel();StopSilk();StopStrokes();RestoreFeathers();StopTones();DropTitle();DropHud();StopNocturne();
     }
     void LateUpdate(){
         ReadViewKey();
         try{ReadPanel();}catch(Exception ex){HidePanel();Logger.LogWarning("Action panel unavailable. "+ex.Message);}
-        if(nativeView)return;
+        if(nativeView){if(voiceNext!=null)TickVoices();return;}
         UpdatePlayer();
+        TickVoices();
         if(Ready){
+            UpdateMutsumi();
             UpdateScenes();
-            UpdateFeathers();UpdateTones();UpdateStrokes();AcceptScore();UpdateSilk();UpdateDuel();UpdateOvertureArts();UpdateTitle();UpdateHud();
+            UpdateFeathers();UpdateTones();UpdateStrokes();AcceptScore();UpdateSilk();UpdateDuel();UpdateOvertureArts();UpdateTitle();UpdateHud();UpdateNocturne();
         }
     }
     void UpdatePlayer(){

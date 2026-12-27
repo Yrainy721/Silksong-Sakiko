@@ -18,7 +18,7 @@ namespace Sakiko.Live {
                 case Act.Cannon:
                     Gun(k,state.ToolLoad);break;
                 case Act.Injector:case Act.Siphon:
-                    Pump(state.ToolType==Act.Siphon,state.Venom,k,state.VisualInput.clip.name=="Extractor Extracting",state.clock);break;
+                    Pump(state.ToolType==Act.Siphon,state.Venom,k,state.VisualInput.clip.name=="Extractor Extracting",state.ToolBeat);break;
                 case Act.Brew:
                     Strip(outline,14,-7,0,11,0);Strip(blue,11,-6,0,10,0);
                     Strip(outline,9,8,0,20,0);Strip(gold,6,8,0,19,0);
@@ -35,14 +35,26 @@ namespace Sakiko.Live {
                     Strip(outline,5,-13,0,27,0);Strip(gold,2.3f,-12,0,27,0);
                     Jewel(outline,26,0,9,6);Jewel(silver,26,0,7,4);
                     Jewel(blue,25,0,4,2);Strip(gold,3,18,-5,18,5);break;
-                case Act.Trap:
+                case Act.Trap:{
+                    // Lower the feet in the hand, then leave the housing on
+                    // its support plane while the fingers lift and reclose.
+                    float latch=M.Smooth((k-.70f)/.30f);
+                    V g=state.GripCentre;
+                    float floor=Motion.Floor-displayY-3;
+                    float foot=M.Mix(g.y+12+6*k,floor,latch);
+                    float x=M.Mix(g.x,29,latch);
+                    item=Mat.Map(new V(),new V(x,foot),0,1);
+                    float w=10+4*k;
+                    Strip(outline,6,g.x-x,g.y-foot,0,-2);Strip(gold,2.5f,g.x-x,g.y-foot,0,-2);
                     for(int j=-1;j<=1;j+=2){
-                        Strip(outline,5,0,5,14*j,-5-5*k);
-                        Strip(gold,2.3f,0,5,14*j,-5-5*k);
-                        Jewel(silver,12*j,-6-5*k,3,4);
+                        Strip(outline,5,0,0,w*j,-6-6*k);
+                        Strip(gold,2.3f,0,0,w*j,-6-6*k);
+                        Jewel(silver,w*j,-7-6*k,2.6f,3.6f);
                     }
-                    Strip(outline,6,-14,5,14,5);Strip(blue,2,-13,5,13,5);
+                    Strip(outline,6,-w,0,w,0);Strip(blue,2,-w,0,w,0);
+                    Jewel(outline,0,-3,4,4);Jewel(k>.95f?pearl:gilt,0,-3,2.4f,2.4f);
                     break;
+                }
                 case Act.Line:
                     float bend=7*k;
                     Strip(outline,6,-15,0,16,0);Strip(shade,3,-14,0,16,0);
@@ -55,7 +67,7 @@ namespace Sakiko.Live {
         }
         static float Muzzle(float kick){return Barrel(kick)+3;}
         static float Barrel(float kick){return 51-5*kick;}
-        static float NeedlePoint(bool siphon,float k){return siphon?43+19*k:26-5*k;}
+        static float NeedlePoint(bool siphon,float k){return siphon?43+19*k:26-2*k;}
         void Gun(float kick,float aim){
             float end=Barrel(kick);
             Strip(outline,11,-20,4,6,0);Strip(shade,7,-18,4,6,0);
@@ -84,9 +96,10 @@ namespace Sakiko.Live {
             int fluid=poison?0xa0d780:longForm?0xe48d84:0x8ed4e7;
             Strip(outline,4,end,0,point,0);Strip(silver,1.8f,end,0,point,0);
             Strip(outline,12,-9,0,end,0);Strip(night,9,-8,0,end,0);
-            float level=longForm?(draining?.86f+.08f*M.Wave(clock*3):.15f+.60f*k):1-.82f*k;
+            float level=longForm?(draining?.86f+.08f*M.Wave(clock):.15f+.60f*k):1-.82f*k;
             float start=M.Mix(end-4,2,level);
             Strip(fluid,6,start,0,end-3,0);
+            if(level>.29f)Strip(pearl,1.2f,start,-1,end-3,-1);
             Strip(silver,1,3,-2,end-4,-2);
             Strip(pearl,1,start,-2,start,2);
             for(int i=0;i<3;i++){

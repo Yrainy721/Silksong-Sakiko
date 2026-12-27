@@ -6,3 +6,5 @@
 *.atlas -text
 *.skl binary
 *.skr binary
+*.sui binary
+*.cmd text eol=crlf

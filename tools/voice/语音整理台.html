@@ -1,0 +1,487 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; img-src data:; connect-src 'none'">
+<title>祥之歌 · 语音整理台</title>
+<style>
+:root{--page:#10101c;--paper:#1c1c31;--ink:#f4f0ff;--quiet:#b1accb;--line:#39364d;--lav:#baadff;--gold:#f4d19d;--green:#a5ded3;--alert:#fcaba2;color-scheme:dark}
+*{box-sizing:border-box}
+body{font:15px/1.6 "Microsoft YaHei UI","PingFang SC",sans-serif;color:var(--ink);background:radial-gradient(ellipse at 4% 0%,#34294766,transparent 50%),radial-gradient(ellipse at 92% 12%,#27264a99,transparent 51%),var(--page);margin:0;min-height:100vh}
+button,input{font:inherit}button{min-height:39px;cursor:pointer;border:1px solid #49465f;border-radius:8px;padding:7px 15px;background:#2b2941;color:var(--ink);transition:background .15s,border .15s}
+button:enabled:hover{background:#423e60;border-color:#8a80b1}
+button:disabled{opacity:.44;cursor:default}button.primary{background:var(--gold);border-color:var(--gold);font-weight:700;color:#30253c}
+button.primary:enabled:hover{background:#ffe2af;border-color:#ffe2af}
+button.clear{border-color:transparent;background:transparent;color:var(--quiet)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+small,.muted,.note{color:var(--quiet);font-size:13px}
+h1,h2,p{margin:0}h1,h2{font-family:Georgia,"Songti SC","SimSun",serif;letter-spacing:.06em;line-height:1.3}
+h1{font-size:clamp(26px,3vw,37px)}h2{font-size:24px}
+main{max-width:1270px;margin:0 auto;padding:34px 42px 30px}
+header,.row,footer,.track,.cue,.path,.transport{display:flex;align-items:center;gap:12px}
+header,footer,.between{justify-content:space-between}
+header{margin-bottom:25px;padding:0 2px}
+.kicker{font:600 11px/1.6 Georgia,serif;letter-spacing:.26em;color:var(--gold);margin-bottom:6px}
+.logo{color:var(--gold);width:61px;height:61px;margin-right:6px}
+.secure{display:inline-flex;align-items:center;gap:9px;color:var(--green);font-size:13px}
+.secure:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 12px #89cdce88}
+.grid{display:grid;grid-template-columns:365px minmax(0,1fr);gap:18px}
+section{border:1px solid var(--line);background:linear-gradient(137deg,#212037e6,#181827f2);border-radius:17px;padding:24px 26px}
+aside section{height:100%;padding:23px}
+label{color:var(--quiet);font-size:13px}
+.tracks{margin:16px 0 13px;display:flex;flex-direction:column}
+.track{padding:12px 0 13px;gap:6px;border-bottom:1px solid #34334b}
+.track span{font-size:14px;width:55px;flex-shrink:0}
+.track:nth-child(6){border:0;padding:15px 0 0}
+.track:last-child{border:0;padding:10px 0 3px}
+.track button{min-height:37px;font:600 14px/1.2 Consolas,monospace;width:37px;padding:4px 0;position:relative;border-radius:7px;background:#26263e;color:#c1bfdb;border-color:#413f58}
+.track button[aria-pressed=true]{color:var(--gold);background:#41374a;border-color:var(--gold)}
+.track button.ready:after{position:absolute;bottom:3px;left:13px;width:10px;height:2px;border-radius:2px;background:var(--green);content:""}
+.track button.pair{margin-left:auto;width:auto;background:none;padding:4px 9px;font:13px/1.3 "Microsoft YaHei UI",sans-serif;color:var(--lav)}
+aside .note{margin-top:17px;border-top:1px solid var(--line);padding-top:15px}
+.count{color:var(--green);font:16px Consolas,monospace}
+.editor{display:flex;flex-direction:column;gap:14px}
+.editor .desc{min-height:23px}
+.cue{min-height:40px;gap:13px}
+.stamp{font:20px Consolas,monospace;color:var(--gold);border-right:1px solid #615368;padding-right:14px}
+.limit{white-space:nowrap;color:var(--gold);font-size:13px}
+#drop{position:relative;border:1px solid #494562;border-radius:12px;background:#141424;overflow:hidden;min-height:184px;display:flex;align-items:center;justify-content:center;flex:1}
+#drop.hot{border-color:var(--gold);box-shadow:inset 0 0 30px #e6ba9324}
+canvas{display:block;width:100%;height:100%;position:absolute;inset:0;touch-action:none}
+#drop.loaded canvas{cursor:crosshair}
+#empty{display:grid;justify-items:center;gap:9px;position:relative;text-align:center;padding:10px}
+#empty p{font-size:14px;color:#f1edff}
+#empty small{color:#bbb6d4}
+#empty[hidden],#filebar[hidden],#drop.loaded #empty{display:none}
+#filebar{display:flex;gap:10px;justify-content:space-between;align-items:center;font-size:13px;min-width:0}
+#name{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}
+#filebar button,.compact{font-size:13px;padding:4px 11px;min-height:31px;flex-shrink:0}
+.field{display:flex;gap:6px;align-items:center}
+input[type=number]{width:88px;color:var(--ink);background:#131325;border:1px solid #47455c;padding:7px 9px;border-radius:6px;font:15px Consolas,monospace;font-variant-numeric:tabular-nums}
+#len{font:15px Consolas,monospace;color:var(--green);margin-left:auto}
+.bad{color:var(--alert)!important}
+.transport{border-top:1px solid var(--line);padding-top:16px;flex-wrap:wrap;gap:9px}
+.transport #commit{margin-left:auto}
+#status{color:#cdc6ec;font-size:13px;min-height:22px;overflow-wrap:anywhere}
+footer{padding:20px 24px;margin-top:18px;background:#211f33;border-radius:14px;border:1px solid var(--line);flex-wrap:wrap}
+footer strong{font-size:16px;font-weight:600}
+.path{margin-top:3px;font-family:Consolas,monospace;color:var(--quiet);font-size:13px;word-break:break-all}
+details{margin:17px 3px;color:var(--quiet);font-size:14px}
+summary{cursor:pointer;color:var(--lav);width:max-content}
+ol{margin:12px 0 0;padding-left:23px}
+li{margin:7px 0}
+@media(max-width:1060px){main{padding:24px 20px}.grid{grid-template-columns:346px minmax(0,1fr)}section,aside section{padding:18px}.transport button{padding:7px 10px}.field input{width:75px}.timing{flex-wrap:wrap}}
+@media(max-width:900px){main{max-width:740px}.grid{grid-template-columns:1fr}.tracks{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px;margin-bottom:0}.track{border:0!important;gap:4px;padding:3px 0!important}.track button{width:34px;min-height:34px}.track span{width:48px}.track:nth-child(5){grid-column:span 2}aside .note{margin-top:10px;padding-top:9px}.logo{width:40px;height:40px}#drop{min-height:200px}}
+@media(max-width:680px){main{padding:18px 12px}.tracks{display:flex}.track{gap:7px}.track button{max-width:37px;flex:1}.track .pair{max-width:68px}.secure{display:none}.transport{display:grid;grid-template-columns:1fr 1fr}.transport #commit{margin-left:0}.titlebar{flex-wrap:wrap}.path{font-size:12px}footer{padding:17px}.logo{margin:0}.kicker{font-size:10px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+ <div class="row"><svg class="logo" viewBox="0 0 68 68" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M34 2Q36 18 51 17Q65 16 64 29Q63 41 51 39Q42 37 46 29Q50 23 55 29Q47 25 50 33Q59 39 59 28Q58 21 49 23Q33 28 34 65Q35 28 19 23Q10 21 9 28Q9 39 18 33Q21 25 13 29Q18 23 22 29Q26 37 17 39Q5 41 4 29Q3 16 17 17Q32 18 34 2Z"/><path d="M34 15L39 21L34 30L29 21ZM22 38Q19 51 29 51L34 62L39 51Q49 51 46 38"/><path d="M34 17L36 21L34 26L32 21Z" fill="currentColor"/></svg><div><div class="kicker">SAKISONG　/　VOICE　 ·　V4.0</div><h1>语音整理台</h1></div></div>
+ <div class="secure">只在本机处理，音频不会上传</div>
+</header>
+<div class="grid">
+ <aside><section>
+  <div class="row between"><strong>语音位置</strong><span class="count" id="count">00 / 24</span><button class="compact" id="batch" title="按 A1、S1 等编号识别，可同时选择多条录音">批量导入</button></div>
+  <input id="many" hidden multiple type="file" accept="audio/*,.wav,.ogg,.mp3,.flac,.m4a,.opus">
+  <div class="tracks" id="tracks"></div>
+  <p class="note">有薄荷色标记的编号已加入导出列表。录音用 A1、S1 等编号命名，可批量导入。</p>
+ </section></aside>
+ <section class="editor">
+  <div class="row between titlebar"><div class="cue"><span class="stamp" id="stamp">A1</span><h2 id="title">普攻</h2></div><span class="limit" id="limit"></span></div>
+  <p class="muted desc" id="desc"></p>
+  <div id="drop">
+   <canvas id="wave" aria-label="音频波形，拖动选取片段"></canvas>
+   <div id="empty"><button id="open">选择本地音频</button><p>拖入一段录音，或多个已编号文件</p><small>WAV · OGG · MP3 等浏览器可解码的格式</small></div>
+  </div>
+  <input hidden id="audio" type="file" accept="audio/*,.wav,.ogg,.mp3,.m4a,.flac,.opus">
+  <div id="filebar" hidden><span id="name"></span><button id="change">更换录音</button></div>
+  <div class="row timing">
+   <label class="field">起点 <input id="start" type="number" min="0" step=".01" value="0" disabled></label>
+   <label class="field">终点 <input id="end" type="number" min="0" step=".01" value="0" disabled></label>
+   <button class="compact" id="trim" disabled>去首尾静音</button><span id="len">0.000 s</span>
+  </div>
+  <div class="transport">
+   <button id="preview" disabled>▷　试听</button><button id="single" disabled>下载 WAV</button><button id="remove" class="clear" disabled>移除</button>
+   <button id="commit" class="primary" disabled>存入 A1</button>
+  </div>
+  <p id="status" role="status">素材较长时，拖动波形选取一小段，起止时间单位为秒。</p>
+ </section>
+</div>
+<footer><div><strong>导出后在游戏中按 F10 → 语音 → 重新读取</strong>
+ <div class="path">BepInEx / config / SakikoMotion / Voices</div></div>
+ <div class="row"><button id="write" disabled>写入文件夹</button><button class="primary" id="export" disabled>导出 ZIP</button></div>
+</footer>
+<details id="report" hidden><summary id="reportTitle"></summary><ul id="reportList" style="overflow-wrap:anywhere"></ul></details>
+<details><summary>如何选材、试听与装入游戏</summary>
+ <ol>
+ <li>已有编号时可直接点「批量导入」。支持 A1.wav、S1_呼唤.ogg 等命名。会去掉首尾静音并按编号归类，自动跳过重复、已存和过长的文件。不会覆盖本页已存内容。</li>
+ <li>点一个编号，导入你有权使用的纯人声。可以把同一段录音切成多个编号。若需放大细微差别，直接修改起点和终点。一个文件最多 32 MiB、180 秒。</li>
+ <li>试听选段后点「存入」。这一步暂存在本页，换编号不会丢失已存的片段。点「合听」会按游戏中的对答顺序播放，中间留 0.23 秒。</li>
+ <li>在游戏里按 F10 → 语音 → 打开目录。点「写入文件夹」并选择该 Voices 目录，或将 ZIP 内的 WAV 文件直接解压到这个目录。相同编号只留一份，重名的槽位会被跳过。</li>
+ <li>回游戏点「重新读取」。有金色标记的编号可试听，红色标记表示读取失败。空位不影响其他组。F8 切回原版时恢复游戏原声。F10 的试听不消耗实战触发次数。</li>
+ <li>口白仅在首次召唤和听琴结束后有机会出现。S1、R1 可单独用。S2、R2 只作回应。联动共用 90 秒间隔，听琴和长椅休息时保持安静。</li>
+ <li>导出的是 16 位 PCM WAV。游戏会轻微调整响度，整理台只在选段两端短暂淡入淡出。实际音量请用 F10 调整。关页前请导出，原始音频不会被改写。</li>
+ </ol>
+</details>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const groups=[
+ ['A','普攻',5,.85,'以短、轻的吐气为主。连击时与跑跳共用上限。'],
+ ['H','重击',3,1.15,'选发力清晰的一声。注意尾音是否像受伤后的吸气。'],
+ ['M','跑跳',6,.8,'保留轻微换气就够了，游戏会把这一组的音量再压低一些。'],
+ ['W','受击',4,1.15,'W1 适合短促轻伤。较强的惊叫放在 W3、W4，出现得更少。'],
+ ['B','回血',2,1.55,'选择放松下来的呼气。只在回血完成时使用，中途受伤就取消。'],
+ ['S','召唤',2,3.5,'第一次召唤时由祥子开口，多只小睦共用一次对答。'],
+ ['R','听琴',2,3.5,'小睦安静听琴至少两秒，曲终才有机会开口。']
+];
+const duetTitle={S1:'祥子呼唤小睦',S2:'小睦回应祥子',R1:'小睦呼唤祥子',R2:'祥子回应小睦'};
+const saved=new Map(),buttons=new Map(),pairs=[],pending=new Set();
+let current='A1',buffer=null,ctx=null,from=0,to=0,sourceName='',drag=null,sources=[],playingAt=0,playingSpan=0,loading=false,writing=false;
+const group=()=>groups.find(g=>g[0]===current[0]);
+const seconds=v=>(Math.round(v*1000)/1000).toFixed(3);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function say(text,error=false){$('status').textContent=text;$('status').classList.toggle('bad',error)}
+function button(text,action){let el=document.createElement('button');el.textContent=text;el.onclick=action;return el}
+for(const [prefix,label,n] of groups){
+ const row=document.createElement('div'),caption=document.createElement('span');
+ row.className='track';caption.textContent=label;row.append(caption);
+ for(let j=1;j<=n;j++){
+  const id=prefix+j,b=button(id,()=>select(id));
+  b.title=duetTitle[id]||label+' '+j;b.dataset.slot=id;b.setAttribute('aria-label',b.title);
+  buttons.set(id,b);row.append(b);
+ }
+ if(prefix==='S'||prefix==='R'){
+  const b=button('合听',()=>listenPair(prefix));b.className='pair';b.dataset.pair=prefix;
+  row.append(b);pairs.push(b)
+ }
+ $('tracks').append(row)
+}
+function select(id){
+ stop();current=id;
+ const [,name,,max,desc]=group();
+ $('stamp').textContent=id;$('title').textContent=duetTitle[id]||name;
+ $('limit').textContent='最多 '+max.toFixed(2)+' 秒';$('desc').textContent=desc;
+ if(saved.has(id)){
+  buffer=saved.get(id);sourceName=id+'.wav  ·  已存片段';from=0;to=buffer.duration;
+  say('可以继续微调，或更换录音后重新存入。')
+ }else if(buffer){say('沿用上一段录音，可直接改选区，或点击更换录音。')}
+ else say('导入音频后，拖动波形选取一小段。起止时间单位为秒。');
+ refresh()
+}
+function refresh(){
+ const length=to-from,tooLong=length>group()[3]+.00001;
+ const ok=buffer&&length>=.035&&!tooLong;
+ $('count').textContent=String(saved.size).padStart(2,'0')+' / 24';
+ for(const [id,b] of buttons){b.setAttribute('aria-pressed',String(id===current));b.classList.toggle('ready',saved.has(id));b.disabled=loading||writing}
+ for(const b of pairs)b.disabled=loading||!saved.has(b.dataset.pair+1)||!saved.has(b.dataset.pair+2);
+ $('name').textContent=sourceName+'    '+(buffer?seconds(buffer.duration)+' s':'');
+ $('filebar').hidden=!buffer;$('drop').classList.toggle('loaded',!!buffer);
+ for(const [id,value] of [['start',from],['end',to]]){
+  const field=$(id);field.disabled=!buffer||loading;field.value=seconds(value);field.max=buffer?seconds(buffer.duration):0
+ }
+ $('len').textContent=seconds(length)+' s';$('len').classList.toggle('bad',tooLong);
+ $('preview').disabled=!buffer||length<.005||loading;
+ $('trim').disabled=!buffer||loading;
+ $('commit').textContent=(saved.has(current)?'更新 ':'存入 ')+current;
+ $('commit').disabled=$('single').disabled=loading||!ok||writing;
+ $('remove').disabled=!saved.has(current)||writing||loading;
+ $('export').disabled=$('write').disabled=!saved.size||writing||loading;$('write').hidden=!window.showDirectoryPicker;
+ $('batch').disabled=$('open').disabled=$('change').disabled=loading||writing;
+ if(tooLong)say('选段超过 '+group()[3]+' 秒，请缩短后再存入。',true);
+ draw()
+}
+function getAudio(){
+ if(!ctx)ctx=new AudioContext({sampleRate:48000});
+ if(ctx.state==='suspended')ctx.resume();
+ return ctx
+}
+function stop(){
+ sources.forEach(s=>{try{s.stop()}catch(e){}});sources=[];playingSpan=0;$('preview').textContent='▷　试听';draw()
+}
+function play(items,preview){
+ stop();let ac=getAudio(),at=ac.currentTime+.025;
+ playingAt=at;playingSpan=preview?items[0][2]:0;
+ for(const [audio,start,span] of items){
+  const s=ac.createBufferSource();s.buffer=audio;const gain=ac.createGain();
+  gain.gain.setValueAtTime(0,at);gain.gain.linearRampToValueAtTime(.66,at+Math.min(.003,span*.2));
+  gain.gain.setValueAtTime(.66,at+span-Math.min(.006,span*.25));gain.gain.linearRampToValueAtTime(0,at+span);
+  s.connect(gain).connect(ac.destination);s.start(at,start,span);at+=span+.23;
+  sources.push(s);
+  s.onended=()=>{if(!sources.includes(s))return;sources=sources.filter(x=>x!==s);if(!sources.length)stop()}
+ }
+ $('preview').textContent='■　停止';if(preview)requestAnimationFrame(tick)
+}
+function tick(){draw();if(playingSpan>0)requestAnimationFrame(tick)}
+function listenPair(prefix){
+ const a=saved.get(prefix+1),b=saved.get(prefix+2);
+ if(a&&b){play([[a,0,a.duration],[b,0,b.duration]],false);say(duetTitle[prefix+1]+'　→　'+duetTitle[prefix+2])}
+}
+// Match the same short IDs as the plugin. Never guess a part from ordering.
+function batchSlot(name){
+ const m=/^([ahmwbsr][1-6])(?:[ _-].*)?\.[^.]+$/i.exec(name);
+ const id=m&&m[1].toUpperCase();
+ return buttons.has(id)?id:null
+}
+function trimmedPart(input,id){
+ const channels=input.numberOfChannels,rate=input.sampleRate,n=input.length;
+ if(channels<1||channels>2||input.duration>180||input.duration<.035)throw Error('需要短的单声道或立体声录音');
+ const parts=Array.from({length:channels},(_,i)=>input.getChannelData(i));
+ const amp=i=>channels===1?Math.abs(parts[0][i]):Math.max(Math.abs(parts[0][i]),Math.abs(parts[1][i]));
+ let peak=0;
+ for(let i=0;i<n;i++)peak=Math.max(peak,amp(i));
+ if(!Number.isFinite(peak)||peak<.001)throw Error('接近静音');
+ const floor=Math.max(.00065,peak*.012),win=Math.round(rate/200);
+ let a=n,b=0;
+ for(let k=0;k<n;k+=win){
+  let energy=0,j=Math.min(k+win,n);
+  for(let i=k;i<j;i++)for(const channel of parts)energy+=channel[i]*channel[i];
+  if(energy>floor*floor*(j-k)*channels){a=Math.min(a,k);b=j}
+ }
+ if(b-a<rate*.02)throw Error('有效声音太短');
+ a=Math.max(0,a-Math.round(rate*.014));b=Math.min(n,b+Math.round(rate*.037));
+ const limit=groups.find(row=>row[0]===id[0])[3];
+ if((b-a)/rate>limit)throw Error('去掉静音仍超过 '+limit+' 秒，请单独裁剪');
+ const clip=getAudio().createBuffer(channels,b-a,rate);
+ parts.forEach((ch,i)=>clip.copyToChannel(ch.subarray(a,b),i));
+ return clip
+}
+async function batchImport(fileList){
+ const files=Array.from(fileList);
+ if(!files.length||writing||loading)return;
+ if(files.length>150)return say('一次请选择不超过 150 个文件。',true);
+ stop();loading=true;refresh();
+ const buckets=new Map(),errors=[],added=[];
+ try{
+  for(const file of files){
+   const id=batchSlot(file.name);
+   if(!id){errors.push(file.name+'　没有匹配的编号');continue}
+   if(!buckets.has(id))buckets.set(id,[]);
+   buckets.get(id).push(file)
+  }
+  for(const [id,list] of buckets){
+   if(list.length!==1){errors.push(id+'　多个文件同号，均已跳过');continue}
+   if(saved.has(id)){errors.push(id+'　已在列表中，保留现有片段');continue}
+   const file=list[0];
+   if(file.size>32*1024*1024){errors.push(id+'　文件超过 32 MiB');continue}
+   say('正在读取 '+id+' …');
+   try{
+    const decoded=await getAudio().decodeAudioData(await file.arrayBuffer());
+    const clip=trimmedPart(decoded,id);
+    saved.set(id,clip);added.push(id);pending.add(id)
+   }catch(e){errors.push(file.name+'　'+(e.name==='Error'?e.message:'无法解码'))}
+  }
+ }finally{
+  loading=false;
+  if(added.length)select(added[0]);else refresh();
+  const missing=[...buttons.keys()].filter(id=>!saved.has(id));
+  const lines=errors.slice();
+  for(const id of ['S','R'])if(saved.has(id+2)&&!saved.has(id+1))lines.push(id+'2 是回应。缺少 '+id+'1 时只可手动试听。');
+  if(added.length)lines.unshift('已存入　'+added.join('  '));
+  if(missing.length)lines.push('空位　'+missing.join('  '));
+  $('report').hidden=false;$('report').open=errors.length>0;
+  $('reportList').replaceChildren(...lines.map(t=>{const li=document.createElement('li');li.textContent=t;return li}));
+  $('reportTitle').textContent='本次导入记录　·　新增 '+added.length+' 条　·　当前 '+saved.size+' / 24';
+  say(errors.length?'部分文件已跳过，展开下方记录查看原因。':'已导入 '+added.length+' 条。确认后可直接写入或导出。',!!errors.length)
+ }
+}
+$('batch').onclick=()=>$('many').click();
+$('many').onchange=e=>{batchImport(e.target.files);e.target.value=''};
+
+
+async function load(file){
+ if(!file||loading||writing)return;
+ stop();loading=true;refresh();say('正在打开本地录音…');
+ try{
+  if(file.size>32*1024*1024)throw Error('单条录音请控制在 32 MiB 内。');
+  const b=await getAudio().decodeAudioData(await file.arrayBuffer());
+  if(b.duration>180||b.numberOfChannels>2||b.duration<.035)throw Error('请使用 0.035 至 180 秒的单声道或立体声文件。');
+  buffer=b;sourceName=file.name;from=0;to=b.duration;
+  say('拖动波形选择范围，或直接修改下方时间。');
+ }catch(e){say(e.message.includes('请')?e.message:'浏览器未能解码这段录音。请尝试 WAV、MP3 或 OGG。',true)}
+ finally{loading=false;refresh()}
+}
+$('open').onclick=$('change').onclick=()=>$('audio').click();
+$('audio').onchange=e=>{load(e.target.files[0]);e.target.value=''};
+for(const type of ['dragover','drop'])window.addEventListener(type,e=>e.preventDefault());
+const drop=$('drop');
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('hot')};
+drop.ondragleave=()=>drop.classList.remove('hot');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('hot');if(e.dataTransfer.files.length>1)batchImport(e.dataTransfer.files);else load(e.dataTransfer.files[0])};
+$('preview').onclick=()=>sources.length?stop():play([[buffer,from,to-from]],true);
+function range(a,b){
+ if(!buffer)return;
+ const d=buffer.duration;
+ from=clamp(a,0,d-.001);to=clamp(b,from+.001,d);say('确认选段后点击「存入」，即可导出。');refresh()
+}
+$('start').onchange=e=>{stop();range(Math.min(+e.target.value,to-.001),to)};
+$('end').onchange=e=>{stop();range(from,+e.target.value)};
+$('trim').onclick=()=>{
+ stop();const c=buffer.numberOfChannels,rate=buffer.sampleRate,all=Array.from({length:c},(_,i)=>buffer.getChannelData(i));
+ let a=Math.floor(from*rate),b=Math.min(buffer.length,Math.ceil(to*rate)),peak=0;
+ const value=i=>c===1?Math.abs(all[0][i]):Math.max(Math.abs(all[0][i]),Math.abs(all[1][i]));
+ for(let i=a;i<b;i++)peak=Math.max(peak,value(i));
+ if(peak<.001)return say('这一段接近静音，请检查录音。',true);
+ let l=a,r=b,cut=Math.max(.001,peak*.02);
+ while(l<r&&value(l)<cut)l++;while(r>l&&value(r-1)<cut)r--;
+ range(Math.max(a/rate,l/rate-.016),Math.min(b/rate,r/rate+.038))
+};
+const wave=$('wave'),g=wave.getContext('2d');
+let samples=null,columns=0,bars=null;
+function draw(){
+ const rect=wave.getBoundingClientRect(),w=Math.round(rect.width),h=Math.round(rect.height),dpr=window.devicePixelRatio||1;
+ if(!w||!h)return;
+ if(wave.width!==Math.round(w*dpr)||wave.height!==Math.round(h*dpr)){
+  wave.width=Math.round(w*dpr);wave.height=Math.round(h*dpr)
+ }
+ g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
+ g.fillStyle='#2d2c43';
+ for(let x=0;x<w;x+=w/16)g.fillRect(x,0,1,h);
+ for(let y=0;y<h;y+=h/6)g.fillRect(0,y,w,1);
+ if(!buffer){
+  for(let k=0;k<6;k++){
+   g.strokeStyle='rgba(173,154,239,'+(.16+k*.025)+')';g.lineWidth=1;g.beginPath();
+   for(let i=0;i<=w;i++){
+    const t=i/w,dy=Math.pow(Math.abs(2*t-1),1.3);
+    g.lineTo(i,h*.5+h*.33*dy*Math.sin(t*22+k*.5))
+   }g.stroke()
+  }
+  return
+ }
+ const n=Math.floor(w/2);
+ if(samples!==buffer||columns!==n){
+  samples=buffer;columns=n;bars=[];let peak=.03;
+  const left=buffer.getChannelData(0),right=buffer.getChannelData(buffer.numberOfChannels-1);
+  for(let i=0;i<n;i++){
+   const a=Math.floor(i*buffer.length/n),b=Math.floor((i+1)*buffer.length/n);
+   let s=0;for(let k=a;k<b;k++)s=Math.max(s,Math.abs(left[k]),Math.abs(right[k]));
+   peak=Math.max(s,peak);bars.push(s)
+  }
+  bars=bars.map(x=>x/peak)
+ }
+ const x0=w*from/buffer.duration,x1=w*to/buffer.duration;
+ g.fillStyle='#3d354c92';g.fillRect(x0,0,x1-x0,h);
+ for(let i=0;i<n;i++){
+  const x=i*2,v=Math.max(1,bars[i]*(h*.37));
+  g.fillStyle=x>=x0&&x<=x1?'#c1b5ff':'#646080';g.fillRect(x,h*.52-v,1.5,v*2)
+ }
+ g.fillStyle='#f4d19d';
+ for(const x of [x0,x1]){g.fillRect(clamp(x-1,0,w-2),0,2,h);g.fillRect(clamp(x-3,0,w-6),0,6,13)}
+ g.font='12px Consolas,monospace';g.textBaseline='top';
+ for(let i=0;i<4;i++){g.fillStyle='#b1accb';g.fillText((buffer.duration*i/4).toFixed(2)+' s',w*i/4+9,8)}
+ if(playingSpan>0){g.fillStyle='#f7f3ff';g.fillRect(x0+(x1-x0)*clamp((ctx.currentTime-playingAt)/playingSpan,0,1),0,2,h)}
+}
+new ResizeObserver(draw).observe(wave);
+function stamp(e){const r=wave.getBoundingClientRect();return clamp((e.clientX-r.left)/r.width,0,1)*buffer.duration}
+wave.onpointerdown=e=>{
+ if(!buffer||loading)return;
+ stop();wave.setPointerCapture(e.pointerId);const t=stamp(e),pad=buffer.duration*11/wave.clientWidth;
+ drag={fixed:Math.abs(t-from)<pad?to:Math.abs(t-to)<pad?from:t}
+};
+wave.onpointermove=e=>{if(!drag)return;const t=stamp(e);range(Math.min(t,drag.fixed),Math.max(t,drag.fixed))};
+wave.onlostpointercapture=wave.onpointercancel=wave.onpointerup=()=>{drag=null};
+function selected(){
+ const a=Math.round(from*buffer.sampleRate),b=Math.min(buffer.length,Math.round(to*buffer.sampleRate));
+ let out=getAudio().createBuffer(buffer.numberOfChannels,b-a,buffer.sampleRate),peak=0;
+ for(let c=0;c<out.numberOfChannels;c++){
+  const data=buffer.getChannelData(c).subarray(a,b);
+  for(let f=0;f<data.length;f++)peak=Math.max(peak,Math.abs(data[f]));
+  out.copyToChannel(data,c)
+ }
+ if(peak<.001){say('选段接近静音，未存入。请检查起止点。',true);return null}
+ return out
+}
+$('commit').onclick=()=>{
+ const part=selected();if(!part)return;
+ saved.set(current,part);pending.add(current);refresh();
+ say(current+' 已存入本页，共 '+saved.size+' 条。关闭页面前请导出。')
+};
+$('remove').onclick=()=>{
+ saved.delete(current);pending.delete(current);refresh();say('已从本页导出列表移除 '+current+'，磁盘上的文件保持不变。')
+};
+function wav(b){
+ const c=b.numberOfChannels,f=b.length,sr=b.sampleRate,bytes=2*c*f;
+ const out=new Uint8Array(44+bytes),v=new DataView(out.buffer);
+ const text=(p,s)=>{for(let i=0;i<s.length;i++)out[p+i]=s.charCodeAt(i)};
+ const w=(p,x)=>v.setUint16(p,x,true),d=(p,x)=>v.setUint32(p,x,true);
+ text(0,'RIFF');d(4,36+bytes);text(8,'WAVEfmt ');d(16,16);w(20,1);w(22,c);
+ d(24,sr);d(28,sr*2*c);w(32,2*c);w(34,16);text(36,'data');d(40,bytes);
+ for(let j=0;j<c;j++){
+  const ch=b.getChannelData(j);
+  for(let i=0;i<f;i++){
+   const fade=Math.min(1,i/(sr*.002),(f-1-i)/(sr*.004));
+   v.setInt16(44+2*(i*c+j),Math.round(clamp(ch[i]*fade,-1,1)*32767),true)
+  }
+ }
+ return out
+}
+function download(name,contents,type){
+ const a=document.createElement('a'),url=URL.createObjectURL(new Blob([contents],{type}));
+ a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
+}
+$('single').onclick=()=>{const clip=selected();if(clip){download(current+'.wav',wav(clip),'audio/wav');say('已导出所选片段 '+current+'.wav。')}};
+const crcTable=Uint32Array.from({length:256},(_,n)=>{
+ let v=n;for(let j=0;j<8;j++)v=(v&1)?0xedb88320^(v>>>1):v>>>1;return v>>>0
+});
+function crc32(bytes){let s=0xffffffff;for(const b of bytes)s=crcTable[(s^b)&255]^(s>>>8);return (s^0xffffffff)>>>0}
+function pack(){
+ const entries=[],central=[],today=new Date();
+ let pos=0,size=0;
+ const time=today.getHours()*2048+today.getMinutes()*32+(today.getSeconds()>>1);
+ const date=(today.getFullYear()-1980)*512+(today.getMonth()+1)*32+today.getDate();
+ for(const [id,clip] of saved){
+  const data=wav(clip),name=new TextEncoder().encode(id+'.wav'),crc=crc32(data);
+  const header=new Uint8Array(30+name.length),v=new DataView(header.buffer);
+  v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);
+  v.setUint16(10,time,true);v.setUint16(12,date,true);
+  v.setUint32(14,crc,true);v.setUint32(18,data.length,true);v.setUint32(22,data.length,true);
+  v.setUint16(26,name.length,true);header.set(name,30);
+  const index=new Uint8Array(46+name.length),q=new DataView(index.buffer);
+  q.setUint32(0,0x02014b50,true);q.setUint16(4,20,true);index.set(header.slice(4,30),6);
+  q.setUint32(42,pos,true);index.set(name,46);
+  entries.push(header,data);central.push(index);pos+=header.length+data.length;size+=index.length
+ }
+ const end=new Uint8Array(22),q=new DataView(end.buffer);
+ q.setUint32(0,0x06054b50,true);q.setUint16(8,saved.size,true);q.setUint16(10,saved.size,true);
+ q.setUint32(12,size,true);q.setUint32(16,pos,true);
+ return new Blob([...entries,...central,end],{type:'application/zip'})
+}
+$('export').onclick=()=>{
+ download('Sakiko-Voices.zip',pack(),'application/zip');pending.clear();
+ say('ZIP 中包含 '+saved.size+' 条 WAV，直接解压到 Voices 后在 F10 重新读取。')
+};
+$('write').onclick=async()=>{
+ if(!saved.size||writing)return;
+ const items=Array.from(saved.entries());writing=true;refresh();
+ let written=0;
+ try{
+  const dir=await window.showDirectoryPicker({id:'sakiko-voice-bank',mode:'readwrite'});
+  if(dir.name.toLowerCase()!=='voices')throw Error('请选择游戏里的 Voices 文件夹，也可以改用导出 ZIP。');
+  const files=[];
+  for await(const f of dir.values())if(f.kind==='file')files.push(f.name);
+  const conflict=[],same=[];
+  for(const [id] of items){
+   const slotFiles=files.filter(s=>new RegExp('^'+id+'(?:[ _-].*)?[.](?:wav|mp3|ogg)$','i').test(s));
+   for(const name of slotFiles)if(name.toLowerCase()===id.toLowerCase()+'.wav')same.push(name);else conflict.push(name)
+  }
+  if(conflict.length)throw Error('请先移走重名文件　'+conflict.join('、'));
+  if(same.length&&!confirm('将覆盖你选择的 Voices 目录下的 '+same.join('、')+'。要继续吗？')){say('已取消写入。');return}
+  for(const [id,clip] of items){
+   const handle=await dir.getFileHandle(id+'.wav',{create:true}),w=await handle.createWritable();
+   try{await w.write(wav(clip));await w.close()}catch(e){try{await w.abort()}catch(ignore){}throw e}
+   written++;pending.delete(id)
+  }
+  say('已写入 '+written+' 条，回游戏按 F10 → 语音 → 重新读取。')
+ }catch(e){
+  say(e.name==='AbortError'?'已取消选择目录。':(written?'已写入 '+written+' 条。':'')+(e.name==='Error'?e.message:'浏览器没有写入权限，可导出 ZIP 后手动解压。'),e.name!=='AbortError')
+ }finally{writing=false;refresh()}
+};
+window.addEventListener('beforeunload',e=>{if(pending.size||writing){e.preventDefault();e.returnValue=''}});
+select('A1');
+</script>
+</body>
+</html>

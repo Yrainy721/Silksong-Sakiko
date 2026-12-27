@@ -21,3 +21,12 @@ Thumbs.db
 /BepInEx/
 /doorstop_config.ini
 /.doorstop_version
+
+# Local recordings and voice catalog exports
+*.wav
+*.mp3
+*.ogg
+*.flac
+*.m4a
+/tools/voice/*.csv
+/tools/voice/打开目录.html

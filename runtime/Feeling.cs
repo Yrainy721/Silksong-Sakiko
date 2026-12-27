@@ -63,6 +63,7 @@ namespace Sakiko.Live {
             bool combat=cut||defensive||windup;
             bool normal=u.canIdle&&grounded&&!turn&&!Stowed&&!holding&&!collecting&&!combat&&
                 speed<=.16f&&Math.Abs(u.vy)<.35f&&hold<=0&&(n=="Idle"||n=="Idle Windy");
+            ObserveLife(u,dt,normal,turn,combat);
             bool other=ScenePose||Interaction(a)||a==Act.Seat||a==Act.Music||
                 a==Act.Collapse||a==Act.Revive||a==Act.Water||a==Act.Bind;
             if(other){
@@ -141,7 +142,8 @@ namespace Sakiko.Live {
             if(tired>.012f)TiredRest(ref q,dt,s.threat);
             bool brief=s.threat||feeling.fought||feeling.chain>0||tired>.012f;
             if(brief&&quietTime>=QuietWait)current.shut=current.glance=current.eye=0;
-            if(quietTime<QuietWait-.42f||brief)FollowEyes(ref q,s,dt,u.ambient.edge&&!brief&&u.rehearsal==0);
+            if(IdleLife(ref q,u,dt,brief||hurt))return true;
+            if(quietTime<QuietWait-.42f||brief)FollowEyes(ref q,s,dt,u.ambient.edge&&!brief&&u.rehearsal!=-1);
             return brief;
         }
 
@@ -154,6 +156,14 @@ namespace Sakiko.Live {
             if(s.threat){
                 float t=feeling.fix%3.56f;
                 weight=M.Smooth(t/.09f)*(1-.84f*Ramp(t,1.85f,2.35f))*(1-Ramp(t,3.24f,3.56f));
+            }
+            if(s.threat){
+                // A brief shoulder catch follows the gaze. No auto-facing,
+                // and no second pulse as another nearby target takes over.
+                float notice=Envelope(feeling.fix,.065f,.21f,.28f,.71f);
+                q.look-=1.87f*notice;q.lean+=.94f*notice;
+                q.free-=1.62f*notice;
+                feeling.intent=Math.Max(feeling.intent,.36f*weight);
             }
             float horizontal=rear?-1.48f:M.Clamp(dx*.45f,-.35f,.95f);
             float height=M.Clamp(dy/(1+.22f*Math.Abs(dx)),-1,1);
@@ -214,6 +224,9 @@ namespace Sakiko.Live {
             q.skew-=3*ready-1.85f*flick;
             q.eye+=.72f*ready;q.shut=Envelope(t,.84f,.95f,1.07f,1.24f);
             q.free-=4.8f*ready;q.flare+=1.6f*echo;
+            q.wind+=1.6f*echo-.8f*outBreath;
+            q.shift.y-=.93f*ready-.78f*outBreath;
+            Mouth=Math.Max(Mouth,.23f*outBreath);
             feeling.glint=Envelope(t,.466f,.568f,.59f,.692f)*power;
         }
     }

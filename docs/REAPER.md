@@ -4,7 +4,7 @@
 
 [下载丰收](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v4.4.1/ReaperHarvest-v0.2.14.zip) · [BepInEx 5.4.23.4 Windows x64](https://github.com/BepInEx/BepInEx/releases/download/v5.4.23.4/BepInEx_win_x64_5.4.23.4.zip) · [可选配置管理器](https://github.com/BepInEx/BepInEx.ConfigurationManager/releases/download/v19.1/BepInEx.ConfigurationManager_BepInEx5_v19.1.zip)
 
-**首次安装想一次装好？** [下载祥子 + 丰收 Windows x64 整合包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v4.4.1/Sakiko-v4.4.1-ReaperHarvest-v0.2.14-Windows-x64-Full.zip)。退出游戏后将压缩包内容直接解压到游戏 exe 所在目录，跳到第 3 步。已装祥子请只下载上方丰收独立包。
+**首次安装想一次装好？** [下载祥子 + 丰收 Windows x64 整合包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v5.0.0/Sakiko-v5.0.0-Voice-ReaperHarvest-Windows-x64-Full.zip)。退出游戏后将压缩包内容直接解压到游戏 exe 所在目录，跳到第 3 步。已装祥子请只下载上方丰收独立包。
 
 ## 安装和开关
 

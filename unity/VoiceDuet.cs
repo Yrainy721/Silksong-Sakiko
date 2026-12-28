@@ -58,7 +58,7 @@ public sealed partial class SakikoMotion {
     static void VoiceHatched(ClockworkHatchling __instance){
         var m=Instance;
         if(!m||!m.Ready||!m.CanDuet||!__instance||m.voicePreview||m.speakingFly||
-            (m.pairFirst!=80&&m.pairFirst!=20)||m.answerSlot!=21||Time.unscaledTime>m.answerUntil)return;
+            (m.pairFirst!=80&&m.pairFirst!=20)||(m.answerSlot!=21&&m.answerSlot!=92)||Time.unscaledTime>m.answerUntil)return;
         try{
             // Bench wake-up and a scene re-entry also run the hatch code.
             // Bind at most one fresh bird inside an actual release window.
@@ -104,6 +104,8 @@ public sealed partial class SakikoMotion {
         if(!SpeakLocal(first,preview))return false;
         speakingFly=fly;pairFirst=first;
         int next=first==81?22:first==80||first==82?21:first+1;
+        int response=first==81?93:first==82?94:first==80||first==20?92:-1;
+        if(response>=0&&HasVoice(response))next=response;
         if(HasVoice(next)){
             answerSlot=next;
             answerAt=Time.unscaledTime+voiceClips[first].length+(first==80?.14f:.23f);
@@ -157,7 +159,7 @@ public sealed partial class SakikoMotion {
                 if(!InReach(speakingFly)||speakingFly.CurrentState!=FlyState.Follow)return;
                 if(u.attention.threat||u.attention.contact||u.score.Attack){answerSlot=-1;return;}
                 ReplyWhenReady();
-            }else if(voiceNow==21&&!InReach(speakingFly))StopUtterance();
+            }else if((voiceNow==21||voiceNow==92)&&!InReach(speakingFly))StopUtterance();
             return;
         }
         if(danger||panel||showingRecord){CancelConversation();return;}
@@ -187,6 +189,6 @@ public sealed partial class SakikoMotion {
         if(!fly||fly!=speakingFly||!VoiceBusy||voicePreview)return 0;
         float t=voiceSpeaker.time,tail=voiceSpeaker.clip.length-t;
         float mix=Mathf.Clamp01(Mathf.Min(t*7,tail*5));
-        return mix*((voiceNow==21||voiceNow==22)?.86f+.14f*Mathf.Cos(t*12):.43f);
+        return mix*((voiceNow==21||voiceNow==22||voiceNow>=92&&voiceNow<=94)?.86f+.14f*Mathf.Cos(t*12):.43f);
     }
 }

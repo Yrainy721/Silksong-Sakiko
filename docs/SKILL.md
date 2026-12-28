@@ -2,7 +2,7 @@
 
 [下载 silksong-sakiko](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v4.4.1/silksong-sakiko-skill-v4.4.1.zip) · [在线阅读](../skills/silksong-sakiko/SKILL.md) · [查看源码构建方法](BUILD.md)
 
-这是给 Codex 使用的制作指南和只读检查工具。直接玩游戏只需回[首页](../README.md)下载玩家包。
+这是 V4.4.1 配套的制作指南和只读检查工具。旧版工具不适用于 V5.0.0 完整语音包。校验新版时请对照发布页上的 SHA256SUMS.txt。直接玩游戏只需回[首页](../README.md)下载玩家包。
 
 ## 安装
 

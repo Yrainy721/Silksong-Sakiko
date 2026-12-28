@@ -6,7 +6,7 @@ namespace Sakiko.Voices {
     internal static class VoiceSamples {
         internal static float[] Prepare(float[] pcm,int rate,int channels,Part part){
             if(channels<1||channels>2||rate<8000||rate>96000||pcm.Length%channels!=0||
-                pcm.Length>rate*channels*8||pcm.Length==0)throw new InvalidDataException("clip format");
+                pcm.Length>rate*channels*(part==Part.Story?15:8)||pcm.Length==0)throw new InvalidDataException("clip format");
             int frames=pcm.Length/channels;
             double peak=0;
             for(int i=0;i<pcm.Length;i++){

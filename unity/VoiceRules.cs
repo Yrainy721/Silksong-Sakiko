@@ -3,7 +3,7 @@ using System.IO;
 
 namespace Sakiko.Voices {
     // All previous IDs keep their indices. Append new recordings only. Group masks include appended variants.
-    internal enum Part { Light, Heavy, Move, Hurt, Bind, Summon, Encore, Silk, Harvest, Context, Tool, Fatal, Idle, Bench, World, Welcome, Other }
+    internal enum Part { Light, Heavy, Move, Hurt, Bind, Summon, Encore, Silk, Harvest, Context, Tool, Fatal, Idle, Bench, World, Welcome, Story, Other }
     internal enum Stress { Normal, Effort, Rage, Air, Major, Recovery, Hazard, Acute, Low, LowMajor }
     internal static class Slots {
         internal const int Greeting=88;
@@ -15,10 +15,10 @@ namespace Sakiko.Voices {
             "T1","T2","T3","T4","T5","T6","T7","T8",
             "P1","P2","P3","P4","P5","P6","P7","P8",
             "I1","I2","I3","I4","I5","I6","L1","L2",
-            "C1","C2","C3","E1","E2","E3","E4","E5","D7"};
+            "C1","C2","C3","E1","E2","E3","E4","E5","D7","Q1","Q2","Q3","Q4","Q5","Q6","Q7","Q8","N1","N2","N3","N4","N5","N6","N7","N8","N9","O1","O2","O3","O4","O5","O6","X1","X2","X3","X4","X5","X6","X7","X8"};
         internal static readonly int[] Begin={0,5,8,14,18,20,22,24,30,34,40};
-        internal static readonly float[] Gain={.72f,.86f,.57f,.87f,.74f,.79f,.74f,.79f,.82f,.69f,.77f,.81f,.75f,.76f,.73f,.80f};
-        internal static readonly float[] Limit={.85f,1.15f,.8f,1.15f,1.55f,3.5f,3.5f,2.4f,2.2f,1.8f,1.3f,2.25f,2.5f,2.5f,2.1f,3.5f};
+        internal static readonly float[] Gain={.72f,.86f,.57f,.87f,.74f,.79f,.74f,.79f,.82f,.69f,.77f,.81f,.75f,.76f,.73f,.80f,.82f};
+        internal static readonly float[] Limit={.85f,1.15f,.8f,1.15f,1.55f,3.5f,3.5f,2.4f,2.2f,1.8f,1.3f,2.25f,2.5f,2.5f,2.1f,3.5f,15f};
         static readonly CueMask[] masks=BuildMasks();
         static CueMask[] BuildMasks(){
             var result=new CueMask[(int)Part.Other];
@@ -27,6 +27,12 @@ namespace Sakiko.Voices {
         }
         internal static Part Group(int index){
             if(index<0||index>=Id.Length)return Part.Other;
+            if(index>=112)return Part.Context;
+            if(index>=97)return Part.Story;
+            if(index>=95)return Part.Context;
+            if(index>=92)return Part.Summon;
+            if(index==91)return Part.Tool;
+            if(index>=89)return Part.Welcome;
             if(index==Greeting)return Part.Welcome;
             if(index>=83)return Part.World;
             if(index>=80)return Part.Summon;
@@ -64,7 +70,7 @@ namespace Sakiko.Voices {
                 case Part.Summon:case Part.Encore:return 5;
                 case Part.Silk:return 6;
                 case Part.Harvest:return 7;
-                case Part.Context:case Part.Welcome:return 8;
+                case Part.Context:case Part.Story:case Part.Welcome:return 8;
                 case Part.Tool:return 9;
                 case Part.Fatal:return 10;
                 case Part.Idle:case Part.Bench:return 11;
@@ -81,7 +87,7 @@ namespace Sakiko.Voices {
                 default:return 1f;
             }
         }
-        internal static bool Pair(int id){return id>=20&&id<24||id>=80&&id<=82;}
+        internal static bool Pair(int id){return id>=20&&id<24||id>=80&&id<=82||id>=92&&id<=94;}
         static int ClipNumber(string s,string prefix){
             int k=prefix.Length;
             if(s==null||s.Length<=k||s.Length>k+2||!s.StartsWith(prefix,StringComparison.Ordinal)||s[k]=='0')return -1;

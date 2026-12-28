@@ -16,7 +16,7 @@ public sealed partial class SakikoMotion {
     readonly Dictionary<RandomAudioClipTable,string> tableNames=new Dictionary<RandomAudioClipTable,string>();
     void DropVoiceHooks(){
         voiceHooksReady=duetHooksReady=false;
-        ForgetWelcome();RemoveVoiceHook(ref welcomeHooks);
+        RemoveVoiceHook(ref storyHooks);storyReady=false;ForgetWelcome();RemoveVoiceHook(ref welcomeHooks);
         RemoveVoiceHook(ref releaseVoiceHooks);
         RemoveVoiceHook(ref actionVoiceHooks);RemoveVoiceHook(ref duetVoiceHooks);
         tableNames.Clear();
@@ -27,7 +27,7 @@ public sealed partial class SakikoMotion {
         catch(Exception e){Logger.LogWarning("Voice hooks inactive. "+e.Message);}
     }
     void SyncVoiceHooks(){
-        EnsureWelcomeHook();
+        EnsureWelcomeHook();EnsureStoryHooks();
         bool needDuet=NeedDuetHooks;
         if(!needDuet){duetHooksReady=false;RemoveVoiceHook(ref duetVoiceHooks);}
         if(!voiceHooksReady&&actionVoiceHooks==null){
@@ -113,6 +113,7 @@ public sealed partial class SakikoMotion {
         bool vocal=false;
         try{
             vocal=m.NativeTake(clip);
+            if(vocal&&gain>0&&src&&!src.mute&&src.volume>0)m.RareVoice(clip.name);
             if(!table)return vocal;
             string name;
             if(!m.tableNames.TryGetValue(table,out name)){

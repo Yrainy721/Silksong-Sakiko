@@ -76,6 +76,7 @@ public sealed partial class SakikoMotion {
     // breath. Never route a skill through a second, independent table roll.
     void ContextVoice(string table,string id,AudioSource src,float gain){
         if(RehearsingVoice||showingRecord||hero.cState.needolinPlayingMemory)return;
+        if(storyReady&&(table.StartsWith("Talk Hornet Voice",System.StringComparison.Ordinal)||table=="Retort Hornet Voice"))return;
         int slot=-1;
         switch(table){
             case "Talk Hornet Voice":

@@ -60,6 +60,7 @@ public sealed partial class SakikoMotion {
         if(voiceNext!=null||string.IsNullOrEmpty(voiceFolder))return;
         try{
             Directory.CreateDirectory(voiceFolder);
+            LoadStoryMap();
             var files=new string[Slots.Id.Length];
             CueMask duplicates=0;
             foreach(string file in Directory.EnumerateFiles(voiceFolder)){
@@ -87,7 +88,7 @@ public sealed partial class SakikoMotion {
         if(!raw)throw new InvalidDataException("no audio data");
         try{
             int channels=raw.channels,rate=raw.frequency;
-            if(channels<1||channels>2||rate<8000||rate>96000||raw.samples<=0||raw.samples>rate*8)
+            if(channels<1||channels>2||rate<8000||rate>96000||raw.samples<=0||raw.samples>rate*(Slots.Group(i)==Part.Story?15:8))
                 throw new InvalidDataException("use a short mono/stereo clip");
             var pcm=new float[raw.samples*channels];
             if(!raw.GetData(pcm,0))throw new InvalidDataException("undecodable audio");

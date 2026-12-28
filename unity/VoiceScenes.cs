@@ -23,10 +23,11 @@ namespace Sakiko.Voices {
         }
         internal int Circlet(CueMask bank,double now){
             if(now<ringAt||now<clear||now<shared||now<toolAt||hasCharge||now-action[actionCursor]<10)return Quiet;
-            // Both recordings are short original efforts. Play through Tools.
-            int pick=Either(bank,51,5,lastRing<0?lastEffort:lastRing,65);
+            // Prefer the dedicated ring cue, falling back to older banks.
+            int pick=bank.Has(91)?91:Either(bank,51,5,lastRing<0?lastEffort:lastRing,65);
             if(pick<0)return Absent;
-            last[(int)Slots.Group(pick)]=lastRing=lastEffort=pick;
+            if(pick!=91)last[(int)Slots.Group(pick)]=lastEffort=pick;
+            lastRing=pick;
             ringAt=now+16;toolAt=now+10;clear=now+.72;shared=now+1.9;
             supportPause=false;RecordAction(now);
             return pick;

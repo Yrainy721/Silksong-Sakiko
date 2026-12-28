@@ -16,7 +16,7 @@ public sealed partial class SakikoMotion {
     // An open panel used as a monitor must not turn off live combat.
     // Auditions and the rehearsal pose still own the speaker exclusively.
     bool RehearsingVoice {get{return voicePreview||pictureReady||panel&&!voicePage&&canSample;}}
-    bool Welcoming {get{return playingPart==Part.Welcome&&!voicePreview;}}
+    bool Welcoming {get{return voiceNow==Slots.Greeting&&!voicePreview;}}
     int lastLiveCue=-1;
     float lastLiveTime;
     float bindAt=-10,bindCompleteAt=-10,bindGain,bindPitch;
@@ -51,6 +51,7 @@ public sealed partial class SakikoMotion {
     bool VoiceBusy {get{return voiceSpeaker&&voiceSpeaker.isPlaying;}}
     void StopUtterance(){
         if(voiceSpeaker&&voiceNow>=0){voiceSpeaker.Stop();voiceSpeaker.clip=null;}
+        ReleaseLine();
         voiceNow=-1;playingPart=Part.Other;voicePreview=false;answerSlot=-1;answerAt=0;
         cutFadeAt=-1;
         speakingFly=null;pairFirst=-1;
@@ -66,9 +67,9 @@ public sealed partial class SakikoMotion {
         if(scale<=0){StopUtterance();return;}
         voiceSpeaker.volume=Mathf.Clamp01(voiceGain*scale);
     }
-    bool Speak(int index,AudioMixerGroup bus,float gain,float pitch,bool preview,Part route=Part.Other){
-        if(!HasVoice(index)||!voiceClips[index]||gain<=0||VoiceVolume<=0)return false;
-        Part group=Slots.Group(index);
+    bool Speak(int index,AudioMixerGroup bus,float gain,float pitch,bool preview,Part route=Part.Other,AudioClip chapter=null){
+        if((!chapter&&(!HasVoice(index)||!voiceClips[index]))||gain<=0||VoiceVolume<=0)return false;
+        Part group=chapter?Part.Story:Slots.Group(index);
         if(route==Part.Other)route=group;
         if(MixGain(route)<=0)return false;
         if(!voiceSpeaker){
@@ -77,8 +78,9 @@ public sealed partial class SakikoMotion {
             voiceSpeaker.dopplerLevel=0;
         }
         voiceSpeaker.Stop();
+        if(!chapter&&liveStory)ReleaseLine();
         voiceSpeaker.outputAudioMixerGroup=bus;
-        voiceSpeaker.clip=voiceClips[index];
+        voiceSpeaker.clip=chapter?chapter:voiceClips[index];
         voiceSpeaker.pitch=index==7||route>=Part.Summon?1f:Mathf.Clamp(pitch,.982f,1.018f);
         playingPart=route;cutFadeAt=-1;
         voiceGain=Mathf.Clamp01(gain)*Slots.Gain[(int)group]*Slots.Trim(index);
@@ -177,10 +179,10 @@ public sealed partial class SakikoMotion {
             ObserveWelcome(gm);
             if(voiceMask==0)return;
             if(!gm||gm.GameState==PlayState.MAIN_MENU||gm.GameState==PlayState.INACTIVE){
-                if(voiceSave!=null){voiceSave=null;voiceRoom=-1;StopVoices();tableNames.Clear();}
+                if(voiceSave!=null||pendingStory!=null||liveStory){voiceSave=null;voiceRoom=-1;StopVoices();tableNames.Clear();}
                 return;
             }
-            if(KeepFinalVoice())return;
+            if(KeepFinalVoice()||UpdateLine()||KeepStoryVoice())return;
             if(!HasVoiceContext()){
                 if(voiceOwner||voiceHp>=0||voiceNow>=0||answerSlot>=0||pendingFly||listeningToSong||bindAt>=0||bindCompleteAt>=0)StopVoices();
                 return;

@@ -1,35 +1,26 @@
 # 祥之歌 · SAKISONG
 
-《空洞骑士：丝之歌》丰川祥子「旋律的主人」非官方角色 Mod　·　**V4.4.1**
+《空洞骑士：丝之歌》丰川祥子「旋律的主人」非官方角色 Mod　·　**V5.0.0**
 
-八枚纹章各有一套白剑动作和特效。召唤发条飞虫后，小睦会跟随祥子、追击敌人，在长椅旁休息，也会停下来听琴。
+**[下载完整语音整合包 · Windows x64 · 350 MiB](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v5.0.0/Sakiko-v5.0.0-Voice-ReaperHarvest-Windows-x64-Full.zip)**　·　[安装与排错](docs/INSTALL.md)　·　[SHA-256](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v5.0.0/SHA256SUMS.txt)
 
-**首次安装**请从前两个 Windows x64 整合包中选一个，都含 BepInEx 5.4.23.4。已有前置请选纯插件。
+包含 BepInEx 5.4.23.4、祥子 V5.0.0、收割者增强 v0.2.14 和 860 个语音文件。八枚纹章各有白剑动作和特效。召唤发条飞虫后，小睦会跟随祥子、追击敌人，也会在长椅旁休息、停下来听琴。
 
-| 下载 | 适合谁 |
-| --- | --- |
-| **[祥子 + 收割者增强「丰收」](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v4.4.1/Sakiko-v4.4.1-ReaperHarvest-v0.2.14-Windows-x64-Full.zip)** | 想体验碎丝、三段真蓄力与终结斩。**会改变收割者伤害** |
-| [祥子标准整合包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v4.4.1/Sakiko-v4.4.1-Windows-x64-Full.zip) | 想换角色、保留原版战斗数值 |
-| [祥子纯插件](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v4.4.1/Silksong-Sakiko-v4.4.1-EightCrests.zip) | 已装 BepInEx 5，或只升级祥子 |
+**首次安装**　退出游戏，在 Steam 库右键《丝之歌》，选择「管理 → 浏览本地文件」。将压缩包内容解压到 `Hollow Knight Silksong.exe` 所在目录。确认 `winhttp.dll` 与游戏程序同级。
 
-[详细安装与排错](docs/INSTALL.md) · [收割者增强机制](#收割者增强机制) · [配置与开关](docs/REAPER.md)
+**已有 BepInEx 5**　先把旧的祥子插件和个人语音移到游戏外备份。只合并包内的 `BepInEx/plugins` 与 `BepInEx/config/SakikoMotion/Voices`，保留自己的前置和配置。使用管理器时请认准当前启用的游戏配置目录。
 
-### 89 个本地语音位
+**收割者增强「丰收」默认开启**，会改变收割者的战斗数值。只想用祥子和语音，安装时跳过 `BepInEx/plugins/ReaperHarvest`。如果之前装过，退出游戏后将该文件夹移出游戏目录即可。
 
-**所有下载均不附角色录音。** 空目录显示 **0/89**。本版会静音已识别的原主角人声，缺少录音时对应动作无台词。F8 只切换外观，原有打击音效、配乐和其他角色语音保留。
+## 这版能听到什么
 
-第一次配置可以先放三个文件。A1 用于常规挥剑，D3 用于举剑示威（默认 V），D7 用于从主菜单继续已有存档。进游戏按 **F10 → 语音** 可试听，D7 在第 5 页左下方。
+- **740 段日语剧情配音**覆盖本次整理的主角发言。支持简中、日文和英文字幕匹配，三种字幕均播放日语。连续多页属于同一次发言时只读一遍，轮到 NPC 或结束对话时停止。
+- **120 条常规语音**用于战斗、丝技能、工具、丰收、进档、休息、祥睦互动及部分特殊事件。进档后按 **F10 → 语音** 可试听，按 9 切换分组。剧情音量归入「场景语音」。
+- 包含原声片段和 GPT-SoVITS 合成语音。游戏内离线播放，无需安装模型。保留其他角色原声、配乐与环境音。预渲染影片和未匹配文本不在这批配音范围内。
 
-想加语音时，可在[语音工具包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v4.4.1/Sakiko-v4.4.1-VoiceKit.zip)里打开「语音整理台.html」，把自己有权使用的录音剪成短句。点击游戏里的「打开目录」，放入已编号的文件，再点「重新读取」。另附离线目录、祥睦对答表和更新工具，使用模组无需安装 Python。
+[语音触发与排错](docs/VOICES.md) · [收割者增强机制](#收割者增强机制) · [丰收配置与开关](docs/REAPER.md) · [历次发布](https://github.com/Yrainy721/Silksong-Sakiko/releases)
 
-[89 个语音位、触发条件与试听方法](docs/VOICES.md)
-
-| 还想做什么 | 去哪里 |
-| --- | --- |
-| 已装祥子，只想补装丰收 | [丰收 v0.2.14 独立包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v4.4.1/ReaperHarvest-v0.2.14.zip) · [玩法、开关和代价](docs/REAPER.md) |
-| 看从拉普兰德到祥子的制作过程 | [项目历程](docs/STORY.md) · [动作问题复盘](docs/EXPERIENCE.md) |
-| 用 Codex 继续制作或移植角色 | [下载 Skill](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v4.4.1/silksong-sakiko-skill-v4.4.1.zip) · [使用方法](docs/SKILL.md) · [源码构建](docs/BUILD.md) |
-| 查找旧版本和校验值 | [所有版本](https://github.com/Yrainy721/Silksong-Sakiko/releases) · [本版 SHA-256](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v4.4.1/SHA256SUMS.txt) |
+[项目历程](docs/STORY.md) · [动作问题复盘](docs/EXPERIENCE.md) · [制作 Skill](skills/silksong-sakiko/SKILL.md) · [使用方法](docs/SKILL.md) · [源码构建](docs/BUILD.md)
 
 ## 收割者增强机制
 
@@ -67,13 +58,7 @@
 
 **霸体期间仍会受伤，且可能致死。** 霸体覆盖第三段蓄力、引导斩和终结斩开始后的 0.19 秒。整次真蓄期间仅首次有效受伤额外扣 1 格面具。地刺、掉坑和剧情抓取沿用原版规则。终结斩后的约 0.35 秒收招没有霸体。
 
-## 第一次安装
-
-1. 退出游戏。在 Steam 库右键《丝之歌》，选「管理 → 浏览本地文件」。找到 `Hollow Knight Silksong.exe`。
-2. **第一次装 Mod**，把整合包里的文件直接解压到这一层。`winhttp.dll` 要和游戏 exe 并排。整合包已含 BepInEx 5.4.23.4，无需安装器，也不用再下载前置。
-3. 从 Steam 启动游戏。若没有变化，先检查是否多套了一层压缩包同名目录。
-
-**已经装过 BepInEx 5 或使用管理器**，请选纯插件包。退出游戏，将旧 `SakikoMotion` 目录移出游戏备份，再将包内 `BepInEx` 合并到根目录。停用其他主角替换插件。如需增强，另装上面的丰收独立包。
+## 游戏内操作
 
 进入存档，在安全的平地站稳后按 **F10 → 待机 → 5**，可以直接看祥子坐下听留声机。移动即可打断，游戏不会暂停。
 
@@ -84,13 +69,13 @@
 | F10 | 动作排练与语音试听。动作页按 1–9 选当前页片段，0 停止，可慢放、逐帧或循环 |
 | F1 | 另装[配置管理器](https://github.com/BepInEx/BepInEx.ConfigurationManager/releases/download/v19.1/BepInEx.ConfigurationManager_BepInEx5_v19.1.zip)后，可在 Reaper Harvest → General → Enabled 开关丰收。F8 和 F9 均不控制它 |
 
-## 从 V3.0 到 V4.4.1
+## 从 V3.0 到 V5.0.0
 
 - **角色与界面**　加入立绘选档、八枚纹章与六项丝技能图标。小睦的跟随、攻击、休息和听琴由原版飞虫状态驱动。
 - **动作排练**　F10 可以查看待机、生命感、工具、纹章、丝技和场景。暂停后用方括号逐帧看手型、火光与出手时机。
 - **本地语音**　八纹章共用战斗语音，另有六项丝技能、八类工具、锯齿环、丰收、受击、死亡、进档问候、待机及环境反馈。第一刀和技能释放后，密集连击会主动留白。
 - **小睦**　战斗工具栏与背包换用小睦图标。召唤时祥子在工具出手就开口，小睦飞近后回应。长椅休息、望天和演奏结束都有独立的触发条件。
 
-玩家已确认 v3.4.1 清单中的 17 项。旧记录仍有 20 个场景未遇到，V4.4.1 的语音时机与听感待玩家确认。预渲染影片保留原角色。反馈问题请附[版本、前一个动作与触发方式](https://github.com/Yrainy721/Silksong-Sakiko/issues)，无需上传存档或私人录音。
+玩家已确认 v3.4.1 清单中的 17 项。旧记录仍有 20 个场景未遇到，V5.0.0 的剧情衔接尚未逐场实测。预渲染影片保留原角色。反馈问题请附[版本、前一个动作与触发方式](https://github.com/Yrainy721/Silksong-Sakiko/issues)，无需上传存档或私人录音。
 
 [素材来源与权利说明](assets/README.md)

@@ -31,12 +31,14 @@ public sealed partial class SakikoMotion {
         // Audio pools, animation waits and loops still see the same duration.
         // These silent mono stand-ins belong only to this plugin.
         int frames=Math.Max(1,Mathf.RoundToInt(original.length*8000));
+        int rare=RareSlot(original.name);
+        int key=rare<0?frames:-(frames*2+rare-89);
         AudioClip empty;
-        if(quietTakes.TryGetValue(frames,out empty)&&empty)return empty;
+        if(quietTakes.TryGetValue(key,out empty)&&empty)return empty;
         empty=AudioClip.Create("Sakiko | Rest "+frames,frames,1,8000,false);
         if(empty){
             empty.hideFlags=HideFlags.HideAndDontSave;
-            quietTakes[frames]=empty;
+            quietTakes[key]=empty;if(rare>=0)rareSources[empty]=original.name;
         }
         return empty;
     }
@@ -58,6 +60,7 @@ public sealed partial class SakikoMotion {
         if(!m||!__1)return;
         try{
             if(!m.NativeTake(__1))return;
+            if(__2>0)m.RareVoice(__1.name);
             __2=0f;
             // Keep the pool's playback duration, but never send the original
             // samples down the mixer even if another mod raises the gain.
@@ -72,7 +75,10 @@ public sealed partial class SakikoMotion {
         if(!m||!__instance)return true;
         try{
             var clip=__instance.clip;
+            string cue;
+            if(clip&&m.rareSources.TryGetValue(clip,out cue)){m.RareVoice(cue);return true;}
             if(!m.NativeTake(clip))return true;
+            m.RareVoice(clip.name);
             __instance.clip=m.Rest(clip);
             return false==m.NativeTake(__instance.clip);
         }catch(Exception e){m.WarnVoiceOnce(e);return false;}
@@ -131,7 +137,7 @@ public sealed partial class SakikoMotion {
                     if(!src||!NativeTake(src.clip))continue;
                     bool playing=src.isPlaying;
                     if(playing)src.Stop();
-                    if(GateScheduled(src)&&playing&&src.isActiveAndEnabled&&src.clip)src.Play();
+                    src.clip=Rest(src.clip);if(playing&&src.isActiveAndEnabled&&src.clip)src.Play();
                 }
             }
         }catch(Exception e){WarnVoiceOnce(e);}
@@ -141,6 +147,6 @@ public sealed partial class SakikoMotion {
         SceneManager.sceneLoaded-=GuardRoom;
         RemoveVoiceHook(ref voiceGate);gateReady=false;knownTakes.Clear();
         foreach(var rest in quietTakes.Values)if(rest)Destroy(rest);
-        quietTakes.Clear();
+        quietTakes.Clear();rareSources.Clear();
     }
 }

@@ -8,14 +8,16 @@ using UnityEngine;
 
 // Replace only the one-shot call inside these three managed table paths.
 // Native selection, conditions, pitch, pooled actors, cooldowns and callbacks
-// still run. No patch of AudioSource, individual clips, skills or music.
+// still run. The independent VoiceGate covers direct and scheduled paths.
 public sealed partial class SakikoMotion {
-    Harmony actionVoiceHooks,duetVoiceHooks;
+    Harmony actionVoiceHooks,duetVoiceHooks,releaseVoiceHooks;
+    bool NeedDuetHooks {get{return HasVoice(20)||HasVoice(22)||HasVoice(80)||HasVoice(81)||HasVoice(82);}}
     bool voiceHooksReady,duetHooksReady,voiceWarning;
-    Func<string,bool> stitchOverride;
     readonly Dictionary<RandomAudioClipTable,string> tableNames=new Dictionary<RandomAudioClipTable,string>();
     void DropVoiceHooks(){
         voiceHooksReady=duetHooksReady=false;
+        ForgetWelcome();RemoveVoiceHook(ref welcomeHooks);
+        RemoveVoiceHook(ref releaseVoiceHooks);
         RemoveVoiceHook(ref actionVoiceHooks);RemoveVoiceHook(ref duetVoiceHooks);
         tableNames.Clear();
     }
@@ -25,18 +27,11 @@ public sealed partial class SakikoMotion {
         catch(Exception e){Logger.LogWarning("Voice hooks inactive. "+e.Message);}
     }
     void SyncVoiceHooks(){
-        bool needActions=(voiceMask&0xfffff)!=0;
-        bool needDuet=HasVoice(20)||HasVoice(22);
-        if(!needActions){voiceHooksReady=false;RemoveVoiceHook(ref actionVoiceHooks);}
+        EnsureWelcomeHook();
+        bool needDuet=NeedDuetHooks;
         if(!needDuet){duetHooksReady=false;RemoveVoiceHook(ref duetVoiceHooks);}
-        if(needActions&&!voiceHooksReady&&actionVoiceHooks==null){
+        if(!voiceHooksReady&&actionVoiceHooks==null){
             try{
-                var handler=Type.GetType("Stitchwork.Handlers.AudioHandler, Stitchwork",false);
-                if(handler!=null){
-                    var test=handler.GetMethod("HasReplacementFor",BindingFlags.Public|BindingFlags.Static,
-                        null,new[]{typeof(string)},null);
-                    if(test!=null)stitchOverride=(Func<string,bool>)Delegate.CreateDelegate(typeof(Func<string,bool>),test);
-                }
                 actionVoiceHooks=new Harmony("local.sakiko.motion.actionvoice");
                 var weave=new HarmonyMethod(typeof(SakikoMotion),"VoiceWeave");
                 foreach(int size in new[]{3,4}){
@@ -55,7 +50,20 @@ public sealed partial class SakikoMotion {
                 voiceHooksReady=true;
             }catch(Exception e){
                 RemoveVoiceHook(ref actionVoiceHooks);
-                Logger.LogWarning("Action voice routing unavailable. Native voices retained. "+e);
+                Logger.LogWarning("Action voice routing unavailable. Direct voice guard remains active. "+e);
+            }
+        }
+        // Observe the confirmed tool transaction, before the prefab has to
+        // hatch or acquire a target. No change to tool consumption or timing.
+        if(!needDuet)RemoveVoiceHook(ref releaseVoiceHooks);
+        else if(releaseVoiceHooks==null){
+            try{
+                releaseVoiceHooks=new Harmony("local.sakiko.motion.cogrelease");
+                releaseVoiceHooks.Patch(AccessTools.DeclaredMethod(typeof(HeroController),"DidUseAttackTool"),
+                    postfix:new HarmonyMethod(typeof(SakikoMotion),"VoiceToolReleased"));
+            }catch(Exception e){
+                RemoveVoiceHook(ref releaseVoiceHooks);
+                Logger.LogWarning("Cogfly release cue unavailable. "+e.Message);
             }
         }
         if(needDuet&&!duetHooksReady&&duetVoiceHooks==null){
@@ -101,30 +109,38 @@ public sealed partial class SakikoMotion {
     // the priority table and PlayMaker recycling callback see unchanged timing.
     static bool VoiceHandled(AudioSource src,AudioClip clip,float gain,RandomAudioClipTable table){
         var m=Instance;
-        if(!m||!m.voiceHooksReady||!m.Ready||!m.VoiceOn||!m.shown||!src||!clip||!table)return false;
+        if(!m||!clip)return false;
+        bool vocal=false;
         try{
+            vocal=m.NativeTake(clip);
+            if(!table)return vocal;
             string name;
             if(!m.tableNames.TryGetValue(table,out name)){
                 if(m.tableNames.Count>=512)m.tableNames.Clear();
                 name=table.name;m.tableNames[table]=name;
             }
-            if(name==null||!name.EndsWith("Hornet Voice",StringComparison.Ordinal))return false;
+            if(!vocal&&!HornetBank.VocalTable(name))return false;
+            vocal=true;
+            // This return value only answers "mute the native take?". It is
+            // never tied to successful playback or having a local bank.
+            if(!m.voiceHooksReady||!m.Ready||!m.VoiceOn||!m.shown||!src||!src.isActiveAndEnabled||
+               src.mute||gain<=0||src.volume<=0||!m.HasVoiceContext())return true;
+            bool rage=name=="warrior_rage_attack",heavyWound=name=="hornet_wound_heavy";
             string id=clip.name;
             Part part=Slots.Match(name,id);
             if(part==Part.Other){
-                // A story, skill or non-target voice may take over immediately.
-                m.StopUtterance();
-                return false;
+                m.ContextVoice(name,id,src,gain);
+                return true;
             }
-            if(!m.HasVoiceContext()||!src.isActiveAndEnabled||src.mute||gain<=0||src.volume<=0)return false;
             if(part==Part.Light&&table!=m.hero.attackAudioTable||
+               rage&&table!=m.hero.warriorRageAttackAudioTable||
                part==Part.Move&&table!=m.hero.gruntAudioTable||
-               part==Part.Hurt&&table!=m.hero.woundAudioTable)return false;
-            if((m.voiceMask&Slots.Block(part))==0||m.stitchOverride!=null&&m.stitchOverride(id)){
-                m.StopUtterance();return false;
-            }
-            return m.OnNativeVoice(part,src,gain);
-        }catch(Exception e){m.WarnVoiceOnce(e);return false;}
+               part==Part.Hurt&&table!=(heavyWound?m.hero.woundHeavyAudioTable:m.hero.woundAudioTable))return true;
+            if((m.voiceMask&Slots.Block(part))==0)return true;
+            m.OnNativeVoice(part,src,gain,heavyWound?Stress.Major:rage?Stress.Rage:
+                part==Part.Heavy?Stress.Effort:Stress.Normal);
+            return true;
+        }catch(Exception e){m.WarnVoiceOnce(e);return vocal;}
     }
     static void VoiceBound(HeroController __instance){
         var m=Instance;

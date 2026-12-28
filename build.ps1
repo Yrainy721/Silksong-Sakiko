@@ -38,11 +38,11 @@ if(!$UseExistingRig){
   & node (Join-Path $root 'tools/export.cjs')
   if($LASTEXITCODE){throw 'Rig export failed'}
   $data=Get-Content -LiteralPath (Join-Path $root 'work/motion.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-  if($data.version -ne '4.0.0' -or $data.sha256 -ine (Get-FileHash -LiteralPath $bank).Hash){throw 'Wrong rig version or hash'}
+  if($data.version -ne '4.4.1' -or $data.sha256 -ine (Get-FileHash -LiteralPath $bank).Hash){throw 'Wrong rig version or hash'}
 }else{
   # The public build also supports a C#-only workflow with the released rig.
   if((Get-FileHash -LiteralPath $bank).Hash -ne 'DE88966F9AA8F3540507DDD6D610F08E44CF6E29DC828819A96295A80240373F'){
-    throw 'Use Sakiko.skr from the v4.0.0 release or rebuild with the full exporter.'
+    throw 'Use Sakiko.skr from the v4.4.1 release or rebuild with the full exporter.'
   }
 }
 $flags=@('/nologo','/noconfig','/nostdlib','/optimize+','/target:library','/utf8output')
@@ -53,9 +53,10 @@ $plugin=Join-Path $dest 'SakikoMotion.dll'
 $resources=@(
   "/resource:$root\assets\Special.skl,Sakiko.Special",
   "/resource:$root\assets\Nocturne.sui,Sakiko.Nocturne",
-  "/resource:$root\assets\Mutsumi.png,Sakiko.Mutsumi"
+  "/resource:$root\assets\Mutsumi.png,Sakiko.Mutsumi",
+  "/resource:$root\assets\MutsumiEmblem.png,Sakiko.MutsumiEmblem"
 )
 & $compiler $flags $lib $resources "/out:$plugin" $src
 if($LASTEXITCODE){throw 'Plugin build failed'}
-if([Reflection.AssemblyName]::GetAssemblyName($plugin).Version.ToString() -ne '4.0.0.0'){throw 'Assembly version mismatch'}
-Write-Output "Built Sakiko Motion v4.0.0 in $dest"
+if([Reflection.AssemblyName]::GetAssemblyName($plugin).Version.ToString() -ne '4.4.1.0'){throw 'Assembly version mismatch'}
+Write-Output "Built Sakiko Motion v4.4.1 in $dest"

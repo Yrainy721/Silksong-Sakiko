@@ -11,7 +11,7 @@ public sealed partial class SakikoMotion {
     float viewUntil,silkUntil;
     string silkLabel="SILK OFF";
     GUIStyle viewStyle;
-    string ViewLabel {get{return nativeView?"HORNET":"SAKIKO    v4.0.0";}}
+    string ViewLabel {get{return nativeView?"HORNET":"SAKIKO    v4.4.1";}}
 
     void ReadViewKey(){
         if(!active||failed||!sheet||bank==null)return;
@@ -23,7 +23,7 @@ public sealed partial class SakikoMotion {
         silkKeyHeld=keys.f9Key.isPressed;
         if(swap){
             nativeView=!nativeView;
-            if(nativeView)ReleaseAppearance();else StartScenes();
+            if(nativeView){ForgetWelcome();ReleaseAppearance();}else StartScenes();
             viewUntil=Time.unscaledTime+2.2f;
             Logger.LogInfo("F8 / "+ViewLabel);
         }

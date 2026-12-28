@@ -2,9 +2,9 @@
 
 **这是可选的玩法增强插件，会提高伤害并改变蓄力规则。** 想保留原版战斗平衡，只装祥子即可。丰收也能搭配原版大黄蜂独立使用。
 
-[下载丰收](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v4.0.0/ReaperHarvest-v0.2.14.zip) · [BepInEx 5.4.23.4 Windows x64](https://github.com/BepInEx/BepInEx/releases/download/v5.4.23.4/BepInEx_win_x64_5.4.23.4.zip) · [可选配置管理器](https://github.com/BepInEx/BepInEx.ConfigurationManager/releases/download/v19.1/BepInEx.ConfigurationManager_BepInEx5_v19.1.zip)
+[下载丰收](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v4.4.1/ReaperHarvest-v0.2.14.zip) · [BepInEx 5.4.23.4 Windows x64](https://github.com/BepInEx/BepInEx/releases/download/v5.4.23.4/BepInEx_win_x64_5.4.23.4.zip) · [可选配置管理器](https://github.com/BepInEx/BepInEx.ConfigurationManager/releases/download/v19.1/BepInEx.ConfigurationManager_BepInEx5_v19.1.zip)
 
-**首次安装想一次装好？** [下载祥子 + 丰收 Windows x64 整合包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v4.0.0/Sakiko-v4.0.0-ReaperHarvest-v0.2.14-Windows-x64-Full.zip)。退出游戏后将压缩包内容直接解压到游戏 exe 所在目录，跳到第 3 步。已装祥子请只下载上方丰收独立包。
+**首次安装想一次装好？** [下载祥子 + 丰收 Windows x64 整合包](https://github.com/Yrainy721/Silksong-Sakiko/releases/download/v4.4.1/Sakiko-v4.4.1-ReaperHarvest-v0.2.14-Windows-x64-Full.zip)。退出游戏后将压缩包内容直接解压到游戏 exe 所在目录，跳到第 3 步。已装祥子请只下载上方丰收独立包。
 
 ## 安装和开关
 
@@ -56,4 +56,4 @@
 
 碎丝晶片回到槽中，金线表示缚丝强化的剩余时间。满槽时水晶变金，小祥眨眼，白剑亮起金边。两侧金扣合拢表示霸体，金瞳和绯红气焰提示可以松手。切回大黄蜂后改用丰收自己的显示。
 
-**看不到槽**时，先确认装备收割者、总开关与 HarvestHUD 均已开启。在 `BepInEx/LogOutput.log` 搜索 `Reaper Harvest 0.2.14 ready`。若槽数或伤害不同，检查旧配置的 `HarvestCost`、`HarvestDamage` 和 `TrueHoldSeconds`。无需下载训练假人，也无需改存档。
+**看不到槽**时，先确认装备收割者、总开关与 HarvestHUD 均已开启。在 `BepInEx/LogOutput.log` 搜索 `Reaper Harvest 0.2.14 ready`。若槽数或伤害不同，检查旧配置的 `HarvestCost`、`HarvestDamage` 和 `TrueHoldSeconds`。无需改存档。

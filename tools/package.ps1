@@ -6,12 +6,12 @@ $root=Split-Path -Parent $PSScriptRoot
 $bin=Join-Path $root 'build\BepInEx\plugins\SakikoMotion'
 $out=Join-Path $root 'output'
 [void][IO.Directory]::CreateDirectory($out)
-$zip=Join-Path $out 'Silksong-Sakiko-v4.0.0-EightCrests.zip'
+$zip=Join-Path $out 'Silksong-Sakiko-v4.4.1-EightCrests.zip'
 $entries=@('SakikoMotion.dll','Sakiko.skr')
 foreach($f in $entries){
   if(!(Test-Path -LiteralPath (Join-Path $bin $f) -PathType Leaf)){throw "Missing $f. Run build.ps1 first."}
 }
-if([Reflection.AssemblyName]::GetAssemblyName((Join-Path $bin 'SakikoMotion.dll')).Version.ToString() -ne '4.0.0.0'){throw 'Build v4.0.0 before packaging'}
+if([Reflection.AssemblyName]::GetAssemblyName((Join-Path $bin 'SakikoMotion.dll')).Version.ToString() -ne '4.4.1.0'){throw 'Build v4.4.1 before packaging'}
 $arc=[IO.Compression.ZipFile]::Open($zip,[IO.Compression.ZipArchiveMode]::Create)
 try{
   foreach($f in $entries){

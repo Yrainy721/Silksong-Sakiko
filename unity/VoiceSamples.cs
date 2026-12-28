@@ -28,14 +28,25 @@ namespace Sakiko.Voices {
             first=Math.Max(0,first-rate*14/1000);last=Math.Min(frames,last+rate*37/1000);
             int count=last-first;
             if(count>rate*Slots.Limit[(int)part])throw new InvalidDataException("longer than "+Slots.Limit[(int)part]+" s");
-            double sum=0;
-            for(int i=first*channels;i<last*channels;i++)sum+=pcm[i]*pcm[i];
-            // Target a soft -20 dBFS, limit upward trim to +3 dB and peaks to -2 dBFS.
-            double trim=Math.Min(1.412,Math.Min(.79/peak,.10/Math.Max(.0001,Math.Sqrt(sum/(count*channels)))));
+            // Attenuate loud takes and short spikes. Do not raise quiet breaths
+            // to the level of a full line or undo the local editor's gain.
+            int span=Math.Max(1,rate*30/1000)*channels;
+            span=Math.Min(span,count*channels);
+            double sum=0,rolling=0,loudest=0;
+            for(int i=first*channels;i<last*channels;i++){
+                double square=pcm[i]*pcm[i];
+                sum+=square;rolling+=square;
+                if(i>=first*channels+span)rolling-=pcm[i-span]*pcm[i-span];
+                loudest=Math.Max(rolling,loudest);
+            }
+            double limit=part==Part.Summon||part==Part.Encore?.254:.237;
+            double trim=Math.Min(1,Math.Min(.75/peak,.106/Math.Max(.0001,Math.Sqrt(sum/(count*channels)))));
+            trim=Math.Min(trim,limit/Math.Max(.0001,Math.Sqrt(loudest/span)));
             int ramp=Math.Max(1,rate/333);
             float[] result=new float[count*channels];
             for(int f=0;f<count;f++){
-                double fade=Math.Min(1,Math.Min((double)f/ramp,(count-1-f)/(2.0*ramp)));
+                double fade=Math.Min(1,Math.Min((double)f/ramp,(count-1-f)/(2.5*ramp)));
+                fade=fade*fade*(3-2*fade);
                 for(int c=0;c<channels;c++)
                     result[f*channels+c]=(float)(pcm[(first+f)*channels+c]*fade*trim);
             }

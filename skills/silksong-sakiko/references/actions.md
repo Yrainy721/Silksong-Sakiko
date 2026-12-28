@@ -19,6 +19,9 @@
 | 存档界面与图标 | unity/ScoreMenu.cs、Insignia.cs、MainVersion.cs、Nocturne.cs | 鼠标沿存档行切换，核对选中、详情、手柄焦点一致。 |
 | 小睦跟随与明暗 | unity/Mutsumi.cs、MutsumiFlight.cs | 追敌、长椅、听琴与换房分别检查。 |
 | 本地语音与对答 | unity/VoiceRules.cs、VoiceHooks.cs、VoiceDuet.cs、VoicePlayback.cs | 先确认原版发声来源、姿态、冷却与中断，再检查音量。 |
+| 进档、V 与锯齿环 | unity/VoiceWelcome.cs、VoiceGestures.cs、Circlet.cs | 继续已有存档才登记问候。挑衅与剧情迎战分开。锯齿环只看真实环刃。 |
+| 技能、丰收和工具 | unity/VoicePhrasing.cs、VoiceEvents.cs、VoiceTravel.cs、VoiceScenes.cs | 确认释放、反击成功或强化命中，处理同帧事件与公共上限。 |
+| 受击、死亡与原声 | unity/VoiceInjury.cs、VoiceGate.cs、HornetBank.cs | 受击结算后分级。检查死亡和跌落，确保音效与其他角色语音不受影响。 |
 | 编号不亮或重复 | unity/VoicePanel.cs、VoiceLibrary.cs、VoiceSamples.cs | F10 重读，检查扩展名、大小、静音裁剪与组内上限。 |
 
 ## 反馈样例

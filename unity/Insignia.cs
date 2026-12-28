@@ -26,6 +26,9 @@ public sealed partial class SakikoMotion {
         readonly List<ToolCrestUIMsg> popups=new List<ToolCrestUIMsg>();
         Transform tools;
         ToolItemSkill sentinel;
+        ToolItem flier;
+        Texture2D flierIcon;
+        const string FlierKey="mutsumi-flier";
         float nextFind,nextScan;
         int scene=-1;
         bool wasTools;
@@ -53,6 +56,36 @@ public sealed partial class SakikoMotion {
             if(!s)return 1;
             var r=s.rect;
             return Mathf.Sqrt(r.width*r.height)*ratio/Mathf.Max(1,s.pixelsPerUnit);
+        }
+        void CatalogFlier(){
+            var t=ToolItemManager.GetToolByName("Cogwork Flier");
+            if(!t)return;
+            flier=t;
+            // Preserve the native widths (64/100 on the HUD and 157/100 in
+            // inventory), including the small transparent border on this sheet.
+            AddFlierSprite(t.HudSpriteBase);
+            AddFlierSprite(t.HudSpriteModified);
+            AddFlierSprite(t.InventorySpriteBase);
+            AddFlierSprite(t.InventorySpriteModified);
+        }
+        void AddFlierSprite(Sprite s){
+            if(s)Add(s,FlierKey,s.rect.width/(.91f*Mathf.Max(1,s.pixelsPerUnit)),false);
+        }
+        Texture2D FlierPortrait(){
+            if(flierIcon)return flierIcon;
+            using(var stream=typeof(SakikoMotion).Assembly.GetManifestResourceStream("Sakiko.MutsumiEmblem")){
+                if(stream==null||stream.Length>524288)throw new InvalidOperationException("Missing flier emblem");
+                var t=new Texture2D(2,2,TextureFormat.RGBA32,true);
+                try{
+                    t.hideFlags=HideFlags.HideAndDontSave;t.name="Sakiko | Mutsumi emblem";
+                    using(var r=new System.IO.BinaryReader(stream)){
+                        if(!ImageConversion.LoadImage(t,r.ReadBytes((int)stream.Length),true)||t.width!=256||t.height!=256)
+                            throw new InvalidOperationException("Invalid flier emblem");
+                    }
+                    t.wrapMode=TextureWrapMode.Clamp;t.filterMode=FilterMode.Trilinear;t.mipMapBias=-.35f;
+                    return flierIcon=t;
+                }catch{Destroy(t);throw;}
+            }
         }
         void Catalog(){
             // Every upgrade keeps the same emblem, but not the same slot layout.
@@ -87,7 +120,7 @@ public sealed partial class SakikoMotion {
             inset=inset&&motif.skill;
             var s=inset?motif.insert:motif.regular;
             if(s)return s;
-            Texture2D tex=art.Image(motif.name+(inset?"-mark":""));
+            Texture2D tex=motif.name==FlierKey?FlierPortrait():art.Image(motif.name+(inset?"-mark":""));
             float width=inset?1.36f:motif.size;
             s=Sprite.Create(tex,new Rect(0,0,tex.width,tex.height),new Vector2(.5f,.5f),
                 tex.width/Mathf.Max(.01f,width),0,SpriteMeshType.FullRect);
@@ -113,7 +146,13 @@ public sealed partial class SakikoMotion {
         void PaintHud(){
             for(int i=0;i<hud.Count;i++){
                 var b=hud[i];
-                var t=b.host?b.host.CurrentTool as ToolItemSkill:null;
+                var item=b.host?b.host.CurrentTool:null;
+                // Unlike the self-framed silk skills, the Cogfly keeps both
+                // radial images, its native colour, counters and cooldowns.
+                if(b.icon&&flier&&item==flier){
+                    b.Ring(false);Paint(b.icon,false);continue;
+                }
+                var t=item as ToolItemSkill;
                 if(!b.icon||!t||InterfaceArt.SkillKey(t.name)==null){
                     b.Ring(false);RestoreSprite(b.icon);continue;
                 }
@@ -197,6 +236,7 @@ public sealed partial class SakikoMotion {
             if(now>=nextFind||scene!=current){
                 scene=current;
                 if(!sentinel)Catalog();
+                if(!flier)CatalogFlier();
                 if(!sentinel){nextFind=now+.5f;return;}
                 if(!tools||hud.Count==0||!hud[0].host)FindRoots();
                 nextFind=now+(tools&&hud.Count>0?1f:.5f);
@@ -225,6 +265,8 @@ public sealed partial class SakikoMotion {
                 foreach(var m in foundMasks)RestoreMask(m);
             }
             foreach(var s in originals.Keys)if(s)Destroy(s);
+            if(flierIcon)Destroy(flierIcon);
+            flierIcon=null;flier=null;
             originals.Clear();designs.Clear();hud.Clear();
         }
     }

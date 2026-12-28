@@ -51,7 +51,7 @@ table{border-collapse:separate;border-spacing:0;width:100%;text-align:left;font-
 <tbody id="rows"></tbody>
 </table></div></div>
 <div class="foot"><span id="times"></span><span><a href="https://haneoka.com/jp/zh-CN/characters/10/voices/" target="_blank" rel="noreferrer noopener">Haneoka · 日服中文页 ↗</a>　<span id="time"></span>　·　<a href="语音整理台.html" target="_blank" rel="noopener">打开语音整理台 ↗</a></span></div>
-<details><summary>如何核对本地录音和 V4.0 语音位</summary>
+<details><summary>如何核对本地录音和 V4.4.1 语音位</summary>
 <p>编号按本次网页顺序生成。V056-01 表示第 56 个条目的第一句，页面增删条目后编号可能变化。发言人取自网页标注，多人标注无法确定每位角色是否都开口。</p>
 <p>点击「比对本地录音」，选择你有权使用的 WAV、OGG 或 MP3。用 V056-01.wav 或 V056-01_说明.wav 这样的文件名，也可以用 S1、S2、R1、R2 这四个候选编号。编号重复时请先核对。文件只在本机试听，刷新页面即可清空。</p>
 <p>金色编号是祥睦技能对答的候选顺序，S 组祥子先说，R 组小睦先说。匹配只看文件名，时长与发言人来自目录。将选好的本地片段交给「语音整理台」剪辑后再放入游戏。其他语音位可以自由选材。</p>

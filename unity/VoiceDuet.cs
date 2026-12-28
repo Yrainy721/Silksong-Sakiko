@@ -8,12 +8,15 @@ public sealed partial class SakikoMotion {
     ClockworkHatchling pendingFly,speakingFly,songFly;
     Part pendingPart;
     float pendingAt,expireAt,heardSongAt,songLastSeen,answerAt,answerUntil;
-    int answerSlot=-1;
+    int answerSlot=-1,pairFirst=-1;
+    ToolItem voiceFlier;
+    float flyThrowAt=-100;
+    bool CastingFly {get{return Time.unscaledTime-flyThrowAt<.85f;}}
     bool listeningToSong;
 
     void CancelConversation(){
         pendingFly=null;
-        if(voiceNow>=20||answerSlot>=0||voicePreview)StopUtterance();
+        if(Slots.Pair(voiceNow)||answerSlot>=0||voicePreview)StopUtterance();
     }
     void ForgetListening(){
         pendingFly=songFly=null;listeningToSong=false;heardSongAt=-1;
@@ -28,15 +31,48 @@ public sealed partial class SakikoMotion {
             if(companions[j].owner==fly)return companions[j].IsDrawn;
         return false;
     }
+    static void VoiceToolReleased(HeroController __instance,ToolItem ___willThrowTool){
+        var m=Instance;
+        if(!m||!m.Ready||!m.hero||m.hero!=__instance||!___willThrowTool)return;
+        try{
+            if(!m.voiceFlier)m.voiceFlier=ToolItemManager.GetToolByName("Cogwork Flier");
+            if(!m.voiceFlier||___willThrowTool!=m.voiceFlier)return;
+            m.flyThrowAt=Time.unscaledTime;
+            m.CallAtRelease();
+        }catch(Exception e){m.WarnVoiceOnce(e);}
+    }
+    void CallAtRelease(){
+        if(!CanDuet||noCompanions||!HasVoiceContext()||RehearsingVoice||
+            listeningToSong||showingRecord||hero.cState.needolinPlayingMemory)return;
+        double now=Time.unscaledTimeAsDouble;
+        if(voiceNow>=0&&(QuietPart||Welcoming))StopUtterance();
+        if(!voicePace.DuetAllowed(Part.Summon,voiceMask,now)||VoiceBusy||answerSlot>=0)return;
+        pendingFly=null;
+        // No idle, hatch or follow wait for the first syllable. Only the
+        // answer needs a visible bird, and a failed release is never queued.
+        if(BeginPair(HasVoice(80)?80:20,false,null)){
+            voicePace.StartedDuet(Part.Summon,now);
+            answerUntil=Mathf.Max(answerUntil,Time.unscaledTime+1.65f);
+        }
+    }
     static void VoiceHatched(ClockworkHatchling __instance){
         var m=Instance;
-        if(!m||!m.Ready||!m.CanDuet||!__instance)return;
+        if(!m||!m.Ready||!m.CanDuet||!__instance||m.voicePreview||m.speakingFly||
+            (m.pairFirst!=80&&m.pairFirst!=20)||m.answerSlot!=21||Time.unscaledTime>m.answerUntil)return;
         try{
-            // PlaySpawnVoice is also used by waking Cogflies. The hatch sequence
-            // calls while still in None, whereas a bench wake is BenchResting.
-            if(__instance.CurrentState==FlyState.None&&m.HasVoiceContext()&&!m.listeningToSong)
-                m.QueueDuet(__instance,Part.Summon);
+            // Bench wake-up and a scene re-entry also run the hatch code.
+            // Bind at most one fresh bird inside an actual release window.
+            if(__instance.CurrentState==FlyState.None&&m.HasVoiceContext())m.speakingFly=__instance;
         }catch(Exception e){m.WarnVoiceOnce(e);}
+    }
+    ClockworkHatchling NearbyPartner(bool seated){
+        if(noCompanions||!CanDuet||listeningToSong)return null;
+        for(int j=0;j<companions.Count;j++){
+            var bird=companions[j].owner as ClockworkHatchling;
+            if(!InReach(bird))continue;
+            if(seated?bird.CurrentState==FlyState.BenchResting:bird.CurrentState==FlyState.Follow)return bird;
+        }
+        return null;
     }
     static void VoiceSongStart(ClockworkHatchling __instance){
         var m=Instance;
@@ -59,17 +95,18 @@ public sealed partial class SakikoMotion {
     void QueueDuet(ClockworkHatchling fly,Part part){
         if(pendingFly||speakingFly||panel||noCompanions||!voicePace.DuetAllowed(part,voiceMask,Time.unscaledTimeAsDouble))return;
         pendingPart=part;pendingFly=fly;
-        pendingAt=Time.unscaledTime+(part==Part.Summon?.38f:.85f);
-        expireAt=pendingAt+(part==Part.Summon?1.1f:1.45f);
+        pendingAt=Time.unscaledTime+.85f;
+        expireAt=pendingAt+1.45f;
     }
     bool BeginPair(int first,bool preview,ClockworkHatchling fly){
         if(!HasVoice(first))return false;
         StopUtterance();
         if(!SpeakLocal(first,preview))return false;
-        speakingFly=fly;
-        if(HasVoice(first+1)){
-            answerSlot=first+1;
-            answerAt=Time.unscaledTime+voiceClips[first].length+.23f;
+        speakingFly=fly;pairFirst=first;
+        int next=first==81?22:first==80||first==82?21:first+1;
+        if(HasVoice(next)){
+            answerSlot=next;
+            answerAt=Time.unscaledTime+voiceClips[first].length+(first==80?.14f:.23f);
             answerUntil=answerAt+.55f;
         }
         return true;
@@ -101,15 +138,39 @@ public sealed partial class SakikoMotion {
             }else if(Time.unscaledTime-songLastSeen>.45f)heardSongAt=-1;
             return;
         }
-        if(!pendingFly&&voiceNow<20&&answerSlot<0)return;
+        if(!pendingFly&&!Slots.Pair(voiceNow)&&answerSlot<0)return;
         var c=hero.cState;
         bool danger=c.dead||c.recoiling||c.recoilFrozen||c.attacking||c.nailCharging||c.isUsingSilkSkill||
                     c.isBinding||u.attention.hurt||u.attention.threat||u.attention.contact||u.score.Attack||
                     u.clip.kind==Act.Talk||u.clip.kind==Act.Attack||u.clip.kind==Act.Stagger;
+        bool release=pairFirst==80||pairFirst==20;
+        bool resting=pairFirst==81,sky=pairFirst==82;
+        if(release){
+            // The throw itself and the first jump are valid call states.
+            // Never wait for a quiet patch to start Sakiko's half.
+            if(RehearsingVoice||showingRecord||c.dead||c.recoiling||c.recoilFrozen||c.isBinding||
+               c.isUsingSilkSkill||c.attacking&&!c.isToolThrowing||u.attention.hurt||u.clip.kind==Act.Talk){
+                CancelConversation();return;
+            }
+            if(answerSlot>=0){
+                if(Time.unscaledTime>answerUntil){StopUtterance();return;}
+                if(!InReach(speakingFly)||speakingFly.CurrentState!=FlyState.Follow)return;
+                if(u.attention.threat||u.attention.contact||u.score.Attack){answerSlot=-1;return;}
+                ReplyWhenReady();
+            }else if(voiceNow==21&&!InReach(speakingFly))StopUtterance();
+            return;
+        }
         if(danger||panel||showingRecord){CancelConversation();return;}
+        if(resting||sky){
+            bool match=resting?u.clip.name=="Sit Idle":actor.ActivePhrase==2;
+            if(!match||!InReach(speakingFly)||speakingFly.CurrentState!=(resting?FlyState.BenchResting:FlyState.Follow)){
+                StopUtterance();return;
+            }
+            ReplyWhenReady();return;
+        }
         bool idle=!hero.controlReqlinquished&&!c.isToolThrowing&&!c.casting&&c.onGround&&
             (u.clip.kind==Act.Rest||u.clip.kind==Act.Walk||u.clip.kind==Act.Brake);
-        if(voiceNow>=20||answerSlot>=0){
+        if(Slots.Pair(voiceNow)||answerSlot>=0){
             if(!idle||!InReach(speakingFly)||speakingFly.CurrentState!=FlyState.Follow){StopUtterance();return;}
             ReplyWhenReady();return;
         }
